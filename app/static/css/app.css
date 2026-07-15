@@ -1,6 +1,7 @@
-/* App styles — modular imports */
+/* App styles ? modular imports */
 @import url("theme.css");
 @import url("sidebar.css");
+@import url("topbar.css");
 @import url("login.css");
 @import url("tables.css");
 @import url("modules.css");

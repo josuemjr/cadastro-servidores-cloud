@@ -3,16 +3,32 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _corrigir_texto_utf8(valor: str) -> str:
+    """Corrige mojibake comum (ex.: GonÃ§alves → Gonçalves)."""
+    texto = (valor or "").strip()
+    if not texto or "Ã" not in texto:
+        return texto
+    try:
+        return texto.encode("latin-1").decode("utf-8")
+    except (UnicodeDecodeError, UnicodeEncodeError):
+        return (
+            texto.replace("GonÃ§alves", "Gonçalves")
+            .replace("SÃ£o", "São")
+            .replace("ProntuÃ¡rio", "Prontuário")
+        )
 
 
 class Settings(BaseSettings):
     """Configurações carregadas via variáveis de ambiente."""
 
     model_config = SettingsConfigDict(
-        env_file=BASE_DIR.parent / ".env",
+        env_file=(BASE_DIR / ".env", BASE_DIR.parent / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -25,6 +41,13 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     school_name: str = "Escola Estadual Coronel Firmino Gonçalves Silveira"
     school_city: str = "Campinas - São Paulo"
+
+    @field_validator("school_name", "school_city", "app_name", mode="before")
+    @classmethod
+    def _utf8_campos_texto(cls, v: object) -> object:
+        if isinstance(v, str):
+            return _corrigir_texto_utf8(v)
+        return v
     school_logo: str = "static/img/logo.png"
     excel_file: str = "excel/CADASTRO_DE_SERVIDORES.xlsx"
     protocolo_sei_excel_file: str = "excel/Protocolo SEI.xlsx"
