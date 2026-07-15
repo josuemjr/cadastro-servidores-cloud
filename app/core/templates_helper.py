@@ -55,9 +55,13 @@ def render(
         raw["user_perms"] = set(PERMISSOES.get(user.perfil, set()))
     elif "user_perms" not in raw:
         raw["user_perms"] = set()
-    if "app_name" not in raw:
+    if "app_name" not in raw or "school_name" not in raw or "school_city" not in raw:
         settings = get_settings()
         raw.setdefault("app_name", settings.app_name)
         raw.setdefault("school_name", settings.school_name)
+        raw.setdefault(
+            "school_city",
+            getattr(settings, "school_city", None) or "Campinas - São Paulo",
+        )
     ctx = {"request": request, **raw}
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)

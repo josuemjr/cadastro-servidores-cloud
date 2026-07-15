@@ -16,22 +16,38 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
     <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet" integrity="sha384-ok3J6xA9oQqai5C9ytYveFsBeKgoGk4T+NExsr6hoIKjZdv9SJcmx2mafwUWRNf9" crossorigin="anonymous">
-    <link href="/static/css/app.css?v=20260713e" rel="stylesheet">
+    <link href="/static/css/app.css?v=20260715h" rel="stylesheet">
     <link rel="icon" type="image/x-icon" href="/static/icon.ico">
     {% block extra_css %}{% endblock %}
 </head>
 <body>
 {% if user is defined and user %}
+{% set path = request.url.path %}
+{% if page_module is not defined or not page_module %}
+  {% if path.startswith('/dashboard') %}{% set page_module = 'Dashboard' %}
+  {% elif path.startswith('/cadastro') %}{% set page_module = 'Cadastro' %}
+  {% elif path.startswith('/aniversariantes') %}{% set page_module = 'Aniversariantes' %}
+  {% elif path.startswith('/pedagogico') %}{% set page_module = 'Pedagógico' %}
+  {% elif path.startswith('/livro-ponto') %}{% set page_module = 'Livro Ponto' %}
+  {% elif path.startswith('/gerencial') %}{% set page_module = 'Gerencial' %}
+  {% elif path.startswith('/prontuario-funcional') %}{% set page_module = 'Prontuário Funcional' %}
+  {% elif path.startswith('/vantagens-funcionais') %}{% set page_module = 'Vantagens Funcionais' %}
+  {% elif path.startswith('/banco-de-horas') %}{% set page_module = 'Banco de Horas' %}
+  {% elif path.startswith('/estoque') %}{% set page_module = 'Estoque' %}
+  {% elif path.startswith('/protocolo-sei') %}{% set page_module = 'Protocolo SEI' %}
+  {% elif path.startswith('/pendencias') %}{% set page_module = 'Pendências' %}
+  {% elif path.startswith('/usuarios') %}{% set page_module = 'Usuários' %}
+  {% elif path.startswith('/auditoria') %}{% set page_module = 'Auditoria' %}
+  {% elif path.startswith('/configuracoes') %}{% set page_module = 'Configurações' %}
+  {% elif path.startswith('/backup') %}{% set page_module = 'Backup' %}
+  {% else %}{% set page_module = app_name %}
+  {% endif %}
+{% endif %}
 <div class="app-wrapper">
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-header">
-            <span class="sidebar-brand-icon" aria-hidden="true"><i class="bi bi-mortarboard-fill"></i></span>
-            <div>
-                <span class="sidebar-title">{{ app_name }}</span>
-                {% if school_name %}
-                <span class="sidebar-school">{{ school_name }}</span>
-                {% endif %}
-            </div>
+            <span class="sidebar-eyebrow">Sistema Escolar</span>
+            <span class="sidebar-title">Cadastro de Servidores</span>
         </div>
         <nav class="sidebar-nav">
             <a href="/dashboard/" class="nav-item {% if request.url.path.startswith('/dashboard') %}active{% endif %}">
@@ -82,6 +98,16 @@
     <div class="main-content">
         <header class="topbar">
             <button class="btn btn-link sidebar-toggle" id="sidebarToggle" type="button" aria-label="Abrir menu"><i class="bi bi-list"></i></button>
+            <div class="topbar-brand">
+                <span class="topbar-brand-icon" aria-hidden="true"><i class="bi bi-mortarboard-fill"></i></span>
+                <div class="topbar-brand-text">
+                    <span class="topbar-module">{{ page_module }}</span>
+                    <span class="topbar-school">{{ school_name }}</span>
+                    {% if school_city %}
+                    <span class="topbar-city">{{ school_city }}</span>
+                    {% endif %}
+                </div>
+            </div>
             <div class="topbar-actions">
                 <button type="button" class="theme-toggle" id="themeToggle" title="Alternar tema claro/escuro" aria-label="Alternar tema">
                     <i class="bi bi-moon-stars"></i>

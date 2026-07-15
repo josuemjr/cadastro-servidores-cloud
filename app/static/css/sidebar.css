@@ -13,37 +13,33 @@
 }
 
 .sidebar-header {
-    padding: 1.15rem 1.1rem 1.15rem 1.2rem;
+    height: var(--topbar-height);
+    min-height: var(--topbar-height);
+    box-sizing: border-box;
+    padding: 0.9rem 1.1rem 0.9rem 1.2rem;
     display: flex;
-    align-items: center;
-    gap: 0.85rem;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.15rem;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    font-weight: 650;
-    font-size: 0.95rem;
     line-height: 1.25;
 }
 
-.sidebar-brand-icon {
-    width: 2.35rem;
-    height: 2.35rem;
-    border-radius: 10px;
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    background: linear-gradient(145deg, #0B6BCB, #0A4D8C);
-    box-shadow: 0 4px 12px rgba(11, 107, 203, 0.35);
-    color: #fff;
-    font-size: 1.2rem;
+.sidebar-eyebrow {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(148, 197, 255, 0.95);
 }
 
-.sidebar-title { letter-spacing: -0.01em; }
-.sidebar-school {
+.sidebar-title {
     display: block;
-    margin-top: 0.2rem;
-    font-size: 0.68rem;
-    font-weight: 500;
-    color: var(--sidebar-muted);
-    line-height: 1.3;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
 }
 
 .sidebar-nav { padding: 0.65rem 0.65rem 1.25rem; }
@@ -106,17 +102,80 @@
 
 .topbar {
     height: var(--topbar-height);
+    min-height: var(--topbar-height);
+    box-sizing: border-box;
     background: color-mix(in srgb, var(--fluent-card) 88%, transparent);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--fluent-border);
     display: flex;
     align-items: center;
-    padding: 0 1rem 0 0.65rem;
+    padding: 0.75rem 1rem 0.75rem 0.85rem;
     gap: 0.85rem;
     position: sticky;
     top: 0;
     z-index: 100;
     box-shadow: var(--shadow-sm);
+}
+
+.topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-width: 0;
+    flex: 1;
+}
+
+.topbar-brand-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    background: linear-gradient(145deg, #0F4C75 0%, #1B6CA8 100%);
+    color: #fff;
+    font-size: 1.15rem;
+    box-shadow: 0 6px 16px rgba(15, 76, 117, 0.22);
+}
+
+.topbar-brand-text {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+}
+
+.topbar-module {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--fluent-blue);
+    line-height: 1.1;
+}
+
+.topbar-school {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--fluent-text);
+    line-height: 1.25;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.topbar-city {
+    font-size: 0.78rem;
+    color: var(--fluent-text-secondary);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-toggle {
+    flex-shrink: 0;
 }
 
 .topbar .btn-link {

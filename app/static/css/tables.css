@@ -131,6 +131,8 @@ html { font-size: clamp(14px, 0.85vw + 12px, 16px); }
     .sidebar.open { transform: translateX(0); }
     .main-content { margin-left: 0; }
     .topbar-search { max-width: 100%; }
+    .topbar-school { font-size: 0.92rem; }
+    .topbar-user-btn { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .page-header h1 { font-size: 1.25rem; }
     .kpi-value { font-size: 1.4rem; }
 }
@@ -138,6 +140,8 @@ html { font-size: clamp(14px, 0.85vw + 12px, 16px); }
 @media (max-width: 576px) {
     .page-content { padding: 0.75rem; }
     .card-header { padding: 0.65rem 0.85rem; font-size: 0.9rem; }
+    .topbar-brand-icon { width: 2.4rem; height: 2.4rem; font-size: 1rem; }
+    .topbar-city { display: none; }
 }
 
 /* Matriz — nomes em linha única; vários professores empilhados na célula */
