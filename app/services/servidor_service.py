@@ -288,18 +288,35 @@ class ServidorService:
         return servidores
 
     def list_for_consulta(self, visao: str = "ativos") -> list[Servidor]:
-        """Lista otimizada para a tela de consulta (colunas essenciais + filtro SQL)."""
+        """Lista otimizada para a tela de consulta (colunas essenciais + filtro SQL).
+
+        Usa load_only: monta Servidor só com colunas carregadas (sem to_dict completo).
+        """
         if visao == "inativos":
             rows = self._load_rows(apenas_ativos=False, listagem=True)
         elif visao == "todos":
             rows = self._load_rows(apenas_ativos=None, listagem=True)
         else:
             rows = self._load_rows(apenas_ativos=True, listagem=True)
-        servidores = []
+        servidores: list[Servidor] = []
         for i, row in enumerate(rows):
-            if not row.nome:
+            nome = (row.nome or "").strip()
+            if not nome:
                 continue
-            servidores.append(self._dict_to_servidor(self._row_to_legacy_dict(row), DATA_START_ROW + i))
+            servidores.append(
+                Servidor(
+                    row_index=DATA_START_ROW + i,
+                    id_servidor=self._normalize_str(row.id_servidor),
+                    nome=nome.upper(),
+                    rg=self._normalize_str(row.rg),
+                    dig=self._normalize_str(row.dig),
+                    cpf=self._normalize_str(row.cpf),
+                    perfil=self._normalize_str(row.perfil),
+                    cargo_funcao=self._normalize_str(row.cargo_funcao),
+                    cat=self._normalize_str(row.cat),
+                    ativo=bool(row.ativo),
+                )
+            )
         return servidores
 
     def get_by_id(self, id_servidor: str) -> Servidor | None:
