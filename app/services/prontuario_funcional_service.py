@@ -15,6 +15,7 @@ from sqlalchemy import select
 from app.core.config import Settings, get_settings
 from app.core.dates import date_to_iso, parse_date
 from app.core.formatters import formatar_cpf, normalizar_cpf_digitos
+from app.core.ttl_cache import TtlCache
 from app.db.models import ProntuarioFuncionalRow
 from app.db.session import session_scope
 from app.schemas.prontuario_funcional import (
@@ -28,6 +29,7 @@ from app.services.backup_service import BackupService
 TipoMovimento = Literal["recebidos", "enviados"]
 
 ABAS = ("recebidos", "enviados", "historico")
+_PF_CACHE = TtlCache(300.0)
 
 CAMPOS = (
     "nome",
@@ -51,15 +53,21 @@ class ProntuarioFuncionalService:
         return {"recebidos": [], "enviados": []}
 
     def invalidar_cache(self) -> None:
-        return None
+        _PF_CACHE.clear()
 
     def _load(self, *, use_cache: bool = True) -> dict[str, list[dict]]:
+        if use_cache:
+            cached = _PF_CACHE.get("all")
+            if cached is not None:
+                return cached
         data = self._default_data()
         with session_scope() as session:
             rows = session.scalars(select(ProntuarioFuncionalRow).order_by(ProntuarioFuncionalRow.id)).all()
             for row in rows:
                 if row.tipo in data:
                     data[row.tipo].append(self._normalizar(row.to_dict()))
+        if use_cache:
+            _PF_CACHE.set("all", data)
         return data
 
     def _save(self, data: dict[str, list[dict]]) -> None:
@@ -71,6 +79,7 @@ class ProntuarioFuncionalService:
                 for item in data.get(tipo, []):
                     reg = self._normalizar(item)
                     session.add(self._dict_to_row(tipo, reg))
+        self.invalidar_cache()
 
     def _dict_to_row(self, tipo: str, reg: dict) -> ProntuarioFuncionalRow:
         return ProntuarioFuncionalRow(
@@ -107,6 +116,7 @@ class ProntuarioFuncionalService:
                     setattr(row, col, getattr(novo, col))
 
     def _apos_alteracao(self) -> None:
+        self.invalidar_cache()
         try:
             self.backup_service.criar_backup_dados()
         except Exception as exc:

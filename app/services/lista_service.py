@@ -10,6 +10,7 @@ from sqlalchemy import delete, func, select
 
 from app.core.config import get_settings
 from app.core.constants import LISTAS_GERENCIADAS, SHEET_LISTA
+from app.core.ttl_cache import TtlCache
 from app.db.models import ListaItem
 from app.db.session import session_scope
 
@@ -17,6 +18,8 @@ if TYPE_CHECKING:
     from app.services.excel_service import ExcelService
     from app.services.pedagogico_service import PedagogicoService
     from app.services.servidor_service import ServidorService
+
+_LISTA_CACHE = TtlCache(300.0)
 
 
 def header_para_chave(header: str) -> str | None:
@@ -56,9 +59,12 @@ class ListaService:
         self.settings = get_settings()
 
     def invalidar_cache(self) -> None:
-        return None
+        _LISTA_CACHE.clear()
 
     def _load_map(self) -> dict[str, list[str]]:
+        cached = _LISTA_CACHE.get("map")
+        if cached is not None:
+            return cached
         data = {chave: [] for chave in LISTAS_GERENCIADAS}
         with session_scope() as session:
             rows = session.scalars(
@@ -67,7 +73,7 @@ class ListaService:
             for row in rows:
                 if row.chave in data:
                     data[row.chave].append(row.valor)
-        return data
+        return _LISTA_CACHE.set("map", data)
 
     def get_all(self) -> dict[str, list[str]]:
         return self._load_map()
@@ -96,6 +102,7 @@ class ListaService:
                 select(func.coalesce(func.max(ListaItem.ordem), -1)).where(ListaItem.chave == chave)
             )
             session.add(ListaItem(chave=chave, valor=valor, ordem=int(max_ordem) + 1))
+        self.invalidar_cache()
 
     def alterar(self, chave: str, valor_antigo: str, valor_novo: str) -> None:
         if chave not in LISTAS_GERENCIADAS:
@@ -114,6 +121,7 @@ class ListaService:
             if any(v.valor.lower() == valor_novo.lower() and v.id != alvo.id for v in itens):
                 raise ValueError("Valor já cadastrado nesta lista")
             alvo.valor = valor_novo
+        self.invalidar_cache()
 
     def excluir(self, chave: str, valor: str) -> None:
         if chave not in LISTAS_GERENCIADAS:
@@ -126,6 +134,7 @@ class ListaService:
             if item is None:
                 raise ValueError("Valor não encontrado")
             session.delete(item)
+        self.invalidar_cache()
 
     def importar_do_excel(self, excel_service: "ExcelService") -> int:
         """Importa listas da aba Lista do Excel para o banco."""
@@ -153,6 +162,7 @@ class ListaService:
             for chave, valores in importadas.items():
                 for ordem, valor in enumerate(valores):
                     session.add(ListaItem(chave=chave, valor=valor, ordem=ordem))
+        self.invalidar_cache()
         return sum(len(v) for v in importadas.values())
 
     def montar_listas_formulario(

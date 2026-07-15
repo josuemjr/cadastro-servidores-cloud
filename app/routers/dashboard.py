@@ -24,11 +24,9 @@ def _ctx(request: Request, user, **extra):
 
 @router.get("/", response_class=HTMLResponse)
 async def dashboard_page(request: Request, user: CurrentUser):
-    # Uma única leitura do banco para KPIs + pendências
-    lista = servidores.get_all()
-    data = dashboard_service.build_dashboard(lista)
+    data = dashboard_service.get_dashboard()
     try:
-        pendencias_total = ValidacaoService(servidores).contar_pendencias(lista)
+        pendencias_total = ValidacaoService(servidores).contar_pendencias()
     except Exception:
         pendencias_total = 0
     return render(

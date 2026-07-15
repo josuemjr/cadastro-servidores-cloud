@@ -8,8 +8,11 @@ from typing import Any
 from sqlalchemy import delete, select
 
 from app.core.config import get_settings
+from app.core.ttl_cache import TtlCache
 from app.db.models import PedagogicoAtribuicao, PedagogicoDisciplina, PedagogicoTurma
 from app.db.session import session_scope
+
+_PED_CACHE = TtlCache(300.0)
 
 DISCIPLINAS_PADRAO = [
     "Classe",
@@ -52,22 +55,37 @@ class PedagogicoService:
                     session.add(PedagogicoDisciplina(nome=nome))
         self._seeded = True
 
+    def invalidar_cache(self) -> None:
+        _PED_CACHE.clear()
+
     def _load_turmas(self) -> list[dict]:
         self.ensure_seed()
+        cached = _PED_CACHE.get("turmas")
+        if cached is not None:
+            return cached
         with session_scope() as session:
             rows = session.scalars(select(PedagogicoTurma).order_by(PedagogicoTurma.id)).all()
-            return [r.to_dict() for r in rows]
+            return _PED_CACHE.set("turmas", [r.to_dict() for r in rows])
 
     def _load_disciplinas(self) -> list[str]:
         self.ensure_seed()
+        cached = _PED_CACHE.get("disciplinas")
+        if cached is not None:
+            return cached
         with session_scope() as session:
-            return list(session.scalars(select(PedagogicoDisciplina.nome)).all())
+            return _PED_CACHE.set(
+                "disciplinas",
+                list(session.scalars(select(PedagogicoDisciplina.nome)).all()),
+            )
 
     def _load_atribuicoes(self) -> list[dict]:
         self.ensure_seed()
+        cached = _PED_CACHE.get("atribuicoes")
+        if cached is not None:
+            return cached
         with session_scope() as session:
             rows = session.scalars(select(PedagogicoAtribuicao).order_by(PedagogicoAtribuicao.id)).all()
-            return [r.to_dict() for r in rows]
+            return _PED_CACHE.set("atribuicoes", [r.to_dict() for r in rows])
 
     def _next_id(self, prefix: str, items: list[dict], pattern: str) -> str:
         max_num = 0
@@ -219,6 +237,7 @@ class PedagogicoService:
         }
         with session_scope() as session:
             session.add(PedagogicoTurma(**registro))
+        self.invalidar_cache()
         return registro
 
     def atualizar_turma(self, turma_id: str, nome: str | None = None, turno: str | None = None) -> dict:
@@ -244,6 +263,7 @@ class PedagogicoService:
             ).all()
             for a in atribs:
                 a.turma = nome_final
+        self.invalidar_cache()
         return {"id": turma_id, "nome": nome_final, "turno": turno_final}
 
     def remove_turma(self, turma_id: str) -> bool:
@@ -255,6 +275,7 @@ class PedagogicoService:
                 delete(PedagogicoAtribuicao).where(PedagogicoAtribuicao.turma_id == turma_id)
             )
             session.delete(row)
+        self.invalidar_cache()
         return True
 
     # ── Disciplinas ────────────────────────────────────────────────────
@@ -273,6 +294,7 @@ class PedagogicoService:
             if session.get(PedagogicoDisciplina, disciplina) is not None:
                 raise ValueError(f"Disciplina '{disciplina}' já cadastrada")
             session.add(PedagogicoDisciplina(nome=disciplina))
+        self.invalidar_cache()
         return self.get_disciplinas()
 
     def atualizar_disciplina(self, nome_antigo: str, nome_novo: str) -> list[str]:
@@ -295,6 +317,7 @@ class PedagogicoService:
                 ).all()
                 for a in atribs:
                     a.disciplina = nome_novo
+        self.invalidar_cache()
         return self.get_disciplinas()
 
     def remove_disciplina(self, disciplina: str) -> list[str]:
@@ -307,6 +330,7 @@ class PedagogicoService:
                 delete(PedagogicoAtribuicao).where(PedagogicoAtribuicao.disciplina == disciplina)
             )
             session.delete(row)
+        self.invalidar_cache()
         return self.get_disciplinas()
 
     def is_disciplina_padrao(self, disciplina: str) -> bool:
@@ -370,6 +394,7 @@ class PedagogicoService:
         }
         with session_scope() as session:
             session.add(PedagogicoAtribuicao(**registro))
+        self.invalidar_cache()
         turmas_by_id = {t["id"]: t for t in turmas}
         return self._enriquecer_atribuicao(registro, turmas_by_id)
 
@@ -418,6 +443,7 @@ class PedagogicoService:
             row.disciplina = reg.get("disciplina")
             row.id_servidor = reg.get("id_servidor")
             row.professor = reg.get("professor")
+        self.invalidar_cache()
         turmas_by_id = {t["id"]: t for t in turmas}
         return self._enriquecer_atribuicao(reg, turmas_by_id)
 
@@ -427,6 +453,7 @@ class PedagogicoService:
             if row is None:
                 return False
             session.delete(row)
+        self.invalidar_cache()
         return True
 
     # ── Matriz e consultas ─────────────────────────────────────────────
@@ -455,14 +482,22 @@ class PedagogicoService:
             "turmas_registros": turmas_reg,
             "turmas": [t["nome"] for t in turmas_reg],
             "disciplinas": disciplinas,
+            "atribuicoes": atribuicoes,
+            "por_turma": self.professores_por_turma(turmas_reg, atribuicoes),
             "matriz": matriz,
             "celulas": celulas,
         }
 
-    def professores_por_turma(self) -> list[dict]:
+    def professores_por_turma(
+        self,
+        turmas: list[dict] | None = None,
+        atribuicoes: list[dict] | None = None,
+    ) -> list[dict]:
+        turmas = turmas if turmas is not None else self.get_turmas_registros()
+        atribuicoes = atribuicoes if atribuicoes is not None else self.get_atribuicoes()
         resultado = []
-        for turma in self.get_turmas_registros():
-            itens = [a for a in self.get_atribuicoes() if a.get("turma_id") == turma["id"]]
+        for turma in turmas:
+            itens = [a for a in atribuicoes if a.get("turma_id") == turma["id"]]
             resultado.append({
                 "id": turma["id"],
                 "turma": turma["nome"],

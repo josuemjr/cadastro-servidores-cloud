@@ -17,8 +17,7 @@ class RelatorioService:
         self.validacao = ValidacaoService(self.servidores)
 
     def livro_ponto(self, tipo: str = "todos") -> RelatorioConfig:
-        # get_all com cache TTL — reutilizado entre HTML e PDF no mesmo minuto
-        servidores = self.servidores.get_all()
+        servidores = self.servidores.list_for_livro_ponto()
         if tipo == "funcionarios":
             servidores = [s for s in servidores if s.is_funcionario]
             colunas = [
@@ -77,7 +76,7 @@ class RelatorioService:
             ],
             dados=[
                 formatar_linha_servidor(s.to_dict(), incluir_rg=False)
-                for s in self.servidores.get_all()
+                for s in self.servidores.list_for_gerencial()
             ],
             larguras_peso=[2.4, 1.8, 1.2, 2.0, 2.0, 1.4, 1.1, 1.2, 1.4, 1.1, 1.2],
         )
@@ -102,7 +101,7 @@ class RelatorioService:
             ],
             dados=[
                 formatar_linha_servidor(s.to_dict(), incluir_rg=False)
-                for s in self.servidores.get_all()
+                for s in self.servidores.list_for_gerencial()
                 if s.is_funcionario
             ],
             larguras_peso=[2.2, 1.7, 1.2, 1.9, 1.9, 1.3, 1.1, 1.2, 1.3, 1.1, 1.2],
@@ -113,7 +112,7 @@ class RelatorioService:
         ped = PedagogicoService()
         servidores = {
             s.id_servidor: s
-            for s in self.servidores.get_all(apenas_ativos=False)
+            for s in self.servidores.list_for_gerencial()
             if s.id_servidor
         }
         atribuicoes_por_turma: dict[str, list[dict]] = {}

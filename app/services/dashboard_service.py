@@ -86,7 +86,7 @@ class DashboardService:
         return "pedag" in c or "gestao pedagog" in c or "gest pedag" in c
 
     def get_dashboard(self) -> DashboardData:
-        servidores = self.servidores.get_all()
+        servidores = self.servidores.list_for_dashboard()
         return self.build_dashboard(servidores)
 
     def build_dashboard(self, servidores: list[Servidor]) -> DashboardData:

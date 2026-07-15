@@ -15,9 +15,12 @@ from sqlalchemy import delete, select
 
 from app.core.config import Settings, get_settings
 from app.core.dates import date_to_iso, parse_date
+from app.core.ttl_cache import TtlCache
 from app.db.models import ProtocoloSeiRow
 from app.db.session import session_scope
 from app.services.backup_service import BackupService
+
+_SEI_CACHE = TtlCache(300.0)
 
 TipoProtocolo = Literal["enviados", "recebidos"]
 
@@ -94,16 +97,23 @@ class ProtocoloSeiService:
         self._seeded = True
 
     def invalidar_cache(self) -> None:
-        return None
+        _SEI_CACHE.clear()
 
     def _load(self, *, use_cache: bool = True) -> dict[str, list[dict]]:
         self.ensure_seed()
+        if use_cache:
+            cached = _SEI_CACHE.get("all")
+            if cached is not None:
+                return cached
+
         data = self._default_data()
         with session_scope() as session:
             rows = session.scalars(select(ProtocoloSeiRow).order_by(ProtocoloSeiRow.id)).all()
             for row in rows:
                 if row.tipo in data:
                     data[row.tipo].append(self._normalizar_registro(row.tipo, row.to_dict()))
+        if use_cache:
+            _SEI_CACHE.set("all", data)
         return data
 
     def _save(self, data: dict[str, list[dict]]) -> None:
@@ -113,6 +123,7 @@ class ProtocoloSeiService:
                 for item in data.get(tipo, []):
                     reg = self._normalizar_registro(tipo, item)
                     session.add(self._dict_to_row(tipo, reg))
+        self.invalidar_cache()
 
     def _dict_to_row(self, tipo: str, reg: dict) -> ProtocoloSeiRow:
         return ProtocoloSeiRow(
@@ -130,6 +141,7 @@ class ProtocoloSeiService:
         )
 
     def _apos_alteracao(self) -> None:
+        self.invalidar_cache()
         self.backup_service.criar_backup_dados()
         self.backup_service.marcar_sei_pendente()
         self._tentar_backup_excel_throttled()
@@ -222,11 +234,16 @@ class ProtocoloSeiService:
         return out
 
     def contar_abas(self) -> dict[str, int]:
-        return {
-            "enviados": len(self.listar("enviados")),
-            "recebidos": len(self.listar("recebidos")),
-            "concluidos": len(self.listar("concluidos")),
-        }
+        data = self._load()
+        enviados = sum(1 for i in data.get("enviados", []) if i.get("status") != "Concluído")
+        recebidos = sum(1 for i in data.get("recebidos", []) if i.get("status") != "Concluído")
+        concluidos = sum(
+            1
+            for origem in ABAS_ATIVAS
+            for i in data.get(origem, [])
+            if i.get("status") == "Concluído"
+        )
+        return {"enviados": enviados, "recebidos": recebidos, "concluidos": concluidos}
 
     def localizar(self, id_protocolo: str) -> tuple[str, dict] | None:
         for tipo in ABAS_ATIVAS:

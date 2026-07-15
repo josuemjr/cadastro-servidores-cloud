@@ -32,18 +32,19 @@ async def pedagogico_page(
     aba: str = "matriz",
     user=Depends(require_permission("consultar")),
 ):
+    # Um único carregamento (matriz já inclui turmas/disciplinas/atribuições)
     matriz_data = pedagogico.montar_matriz()
     docentes = servidores.list_docentes()
     return render(templates, request, "pedagogico/index.html", _ctx(
         request, user,
         aba=aba,
         matriz=matriz_data,
-        turmas=pedagogico.get_turmas_registros(),
+        turmas=matriz_data["turmas_registros"],
         turnos=pedagogico.get_turnos(),
-        disciplinas=pedagogico.get_disciplinas(),
+        disciplinas=matriz_data["disciplinas"],
         disciplinas_padrao=DISCIPLINAS_PADRAO,
-        atribuicoes=pedagogico.get_atribuicoes(),
-        por_turma=pedagogico.professores_por_turma(),
+        atribuicoes=matriz_data["atribuicoes"],
+        por_turma=matriz_data["por_turma"],
         docentes=docentes,
         msg=request.query_params.get("msg"),
         erro=request.query_params.get("erro"),

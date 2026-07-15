@@ -38,17 +38,30 @@ def get_engine() -> Engine:
     global _engine, _SessionLocal
     if _engine is None:
         url = get_database_url()
-        # Pooler de transação do Supabase não suporta prepared statements bem.
-        connect_args: dict = {}
+        settings = get_settings()
+        # Pooler de transação do Supabase não combina bem com prepared statements.
+        connect_args: dict = {"connect_timeout": 8}
         if "supabase.com" in url or "pooler.supabase" in url:
             connect_args["prepare_threshold"] = None
-        _engine = create_engine(
-            url,
-            pool_pre_ping=True,
-            pool_size=5,
-            max_overflow=10,
-            connect_args=connect_args,
-        )
+        # Nuvem Oregon↔Brasil: pool pequeno + recycle; pre_ping soma 1 RTT por checkout.
+        if settings.is_cloud_runtime:
+            _engine = create_engine(
+                url,
+                pool_pre_ping=False,
+                pool_size=2,
+                max_overflow=3,
+                pool_recycle=280,
+                pool_timeout=30,
+                connect_args=connect_args,
+            )
+        else:
+            _engine = create_engine(
+                url,
+                pool_pre_ping=True,
+                pool_size=5,
+                max_overflow=10,
+                connect_args=connect_args,
+            )
         _SessionLocal = sessionmaker(bind=_engine, autoflush=False, autocommit=False)
     return _engine
 

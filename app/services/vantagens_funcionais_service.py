@@ -15,6 +15,7 @@ from sqlalchemy import delete, select
 from app.core.config import Settings, get_settings
 from app.core.dates import date_to_iso, parse_date
 from app.core.formatters import formatar_cpf, formatar_data, normalizar_cpf_digitos
+from app.core.ttl_cache import TtlCache
 from app.db.models import (
     VantagensAts,
     VantagensHistoricoCalculo,
@@ -29,6 +30,7 @@ from app.services.vantagens_calculo import calcular_previsao
 
 TipoVantagem = Literal["ats", "lp"]
 ABAS = ("painel", "ats", "lp", "parametros")
+_VF_CACHE = TtlCache(300.0)
 
 
 def _default_parametros() -> dict[str, Any]:
@@ -76,10 +78,14 @@ class VantagensFuncionaisService:
         self._seeded = True
 
     def invalidar_cache(self) -> None:
-        return None
+        _VF_CACHE.clear()
 
     def _load_data(self, *, use_cache: bool = True) -> dict:
         self.ensure_seed()
+        if use_cache:
+            cached = _VF_CACHE.get("all")
+            if cached is not None:
+                return cached
         data = _default_data()
         with session_scope() as session:
             data["ats"] = [r.to_dict() for r in session.scalars(select(VantagensAts)).all()]
@@ -94,6 +100,8 @@ class VantagensFuncionaisService:
                     select(VantagensHistoricoCalculo).order_by(VantagensHistoricoCalculo.id.desc())
                 ).all()
             ]
+        if use_cache:
+            _VF_CACHE.set("all", data)
         return data
 
     def _save_data(self, data: dict) -> None:
@@ -119,6 +127,7 @@ class VantagensFuncionaisService:
                 session.add(VantagensIntercorrencia(id=rid, payload=_payload_sem_id(item)))
             for item in (data.get("historico_calculo") or [])[:2000]:
                 session.add(VantagensHistoricoCalculo(payload=dict(item)))
+        self.invalidar_cache()
 
     def get_parametros(self) -> dict:
         self.ensure_seed()
@@ -152,6 +161,7 @@ class VantagensFuncionaisService:
         return NUMERO_ATS_OPCOES
 
     def _apos_alteracao(self) -> None:
+        self.invalidar_cache()
         try:
             self.backup_service.criar_backup_dados()
         except Exception as exc:

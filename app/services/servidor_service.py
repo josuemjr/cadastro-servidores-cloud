@@ -47,7 +47,8 @@ CAMPOS_LISTA = {
 }
 
 _SERVIDOR_COLS = {c.name for c in ServidorRow.__table__.columns}
-_CACHE_TTL_SECONDS = 45.0
+_CACHE_TTL_LOCAL = 45.0
+_CACHE_TTL_CLOUD = 300.0
 
 _COLS_LISTAGEM = (
     ServidorRow.id_servidor,
@@ -86,6 +87,62 @@ _COLS_BUSCA = (
     ServidorRow.cat,
     ServidorRow.ativo,
 )
+_COLS_DASHBOARD = (
+    ServidorRow.id_servidor,
+    ServidorRow.nome,
+    ServidorRow.perfil,
+    ServidorRow.cargo_funcao,
+    ServidorRow.cat,
+    ServidorRow.ativo,
+    ServidorRow.sexo,
+    ServidorRow.tipo,
+    ServidorRow.nascimento,
+    ServidorRow.raca_cor,
+    ServidorRow.deficiencia,
+    ServidorRow.deficiencia_tipo,
+    ServidorRow.escolaridade_grau,
+    ServidorRow.turno,
+)
+_COLS_LIVRO = (
+    ServidorRow.id_servidor,
+    ServidorRow.nome,
+    ServidorRow.rg,
+    ServidorRow.dig,
+    ServidorRow.cpf,
+    ServidorRow.perfil,
+    ServidorRow.cargo_funcao,
+    ServidorRow.cat,
+    ServidorRow.faixa_nivel,
+    ServidorRow.jornada,
+    ServidorRow.carga_horaria,
+    ServidorRow.carga_suplementar,
+    ServidorRow.noturno,
+    ServidorRow.tipo_atribuicao,
+    ServidorRow.disciplina,
+    ServidorRow.turma,
+    ServidorRow.turno,
+    ServidorRow.escola_sede,
+    ServidorRow.ativo,
+)
+_COLS_GERENCIAL = (
+    ServidorRow.id_servidor,
+    ServidorRow.nome,
+    ServidorRow.perfil,
+    ServidorRow.cargo_funcao,
+    ServidorRow.celular,
+    ServidorRow.email_pessoal,
+    ServidorRow.email_microsoft,
+    ServidorRow.contato,
+    ServidorRow.parentesco,
+    ServidorRow.telefone,
+    ServidorRow.contato2,
+    ServidorRow.parentesco2,
+    ServidorRow.telefone2,
+    ServidorRow.disciplina,
+    ServidorRow.turma,
+    ServidorRow.turno,
+    ServidorRow.ativo,
+)
 
 
 class ServidorService:
@@ -105,12 +162,15 @@ class ServidorService:
         except Exception:
             pass
 
+    def _cache_ttl(self) -> float:
+        return _CACHE_TTL_CLOUD if self.settings.is_cloud_runtime else _CACHE_TTL_LOCAL
+
     def _cache_get(self, key: str) -> list[Servidor] | None:
         item = self._cache.get(key)
         if not item:
             return None
         ts, data = item
-        if (time.monotonic() - ts) > _CACHE_TTL_SECONDS:
+        if (time.monotonic() - ts) > self._cache_ttl():
             self._cache.pop(key, None)
             return None
         return data
@@ -404,6 +464,63 @@ class ServidorService:
         docentes = [s for s in servidores if s.is_docente]
         docentes.sort(key=lambda s: s.nome)
         return self._cache_set(key, docentes)
+
+    def list_for_dashboard(self) -> list[Servidor]:
+        """Colunas usadas nos KPIs/gráficos — bem mais leve que get_all()."""
+        key = "dashboard"
+        cached = self._cache_get(key)
+        if cached is not None:
+            return cached
+        rows = self._load_rows(apenas_ativos=True, columns=_COLS_DASHBOARD)
+        fields = (
+            "id_servidor", "nome", "perfil", "cargo_funcao", "cat", "ativo",
+            "sexo", "tipo", "nascimento", "raca_cor", "deficiencia",
+            "deficiencia_tipo", "escolaridade_grau", "turno",
+        )
+        servidores = [
+            self._servidor_from_loaded_row(row, DATA_START_ROW + i, fields)
+            for i, row in enumerate(rows)
+            if (row.nome or "").strip()
+        ]
+        return self._cache_set(key, servidores)
+
+    def list_for_livro_ponto(self) -> list[Servidor]:
+        key = "livro"
+        cached = self._cache_get(key)
+        if cached is not None:
+            return cached
+        rows = self._load_rows(apenas_ativos=True, columns=_COLS_LIVRO)
+        fields = (
+            "id_servidor", "nome", "rg", "dig", "cpf", "perfil", "cargo_funcao",
+            "cat", "faixa_nivel", "jornada", "carga_horaria", "carga_suplementar",
+            "noturno", "tipo_atribuicao", "disciplina", "turma", "turno",
+            "escola_sede", "ativo",
+        )
+        servidores = [
+            self._servidor_from_loaded_row(row, DATA_START_ROW + i, fields)
+            for i, row in enumerate(rows)
+            if (row.nome or "").strip()
+        ]
+        return self._cache_set(key, servidores)
+
+    def list_for_gerencial(self) -> list[Servidor]:
+        key = "gerencial"
+        cached = self._cache_get(key)
+        if cached is not None:
+            return cached
+        rows = self._load_rows(apenas_ativos=True, columns=_COLS_GERENCIAL)
+        fields = (
+            "id_servidor", "nome", "perfil", "cargo_funcao", "celular",
+            "email_pessoal", "email_microsoft", "contato", "parentesco",
+            "telefone", "contato2", "parentesco2", "telefone2",
+            "disciplina", "turma", "turno", "ativo",
+        )
+        servidores = [
+            self._servidor_from_loaded_row(row, DATA_START_ROW + i, fields)
+            for i, row in enumerate(rows)
+            if (row.nome or "").strip()
+        ]
+        return self._cache_set(key, servidores)
 
     def busca_rapida(self, q: str, *, limite: int = 40) -> list[Servidor]:
         """Busca por nome/CPF/ID sem carregar o cadastro inteiro."""

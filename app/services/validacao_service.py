@@ -20,7 +20,7 @@ class ValidacaoService:
 
     _pendencias_cache: list[dict] | None = None
     _pendencias_cache_ts: float = 0.0
-    _PENDENCIAS_TTL = 45.0
+    _PENDENCIAS_TTL = 300.0
 
     def __init__(self, servidor_service: ServidorService | None = None):
         self.servidores = servidor_service or get_servidor_service()

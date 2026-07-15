@@ -120,6 +120,40 @@ class EstoqueService:
 
     # ── Produtos ──────────────────────────────────────────────────
 
+    def _filtros_produto(
+        self,
+        stmt,
+        *,
+        apenas_ativos: bool,
+        q: str,
+        tipo_item: str,
+        categoria_id: str,
+        so_alerta: bool = False,
+    ):
+        if apenas_ativos:
+            stmt = stmt.where(ProdutoEstoque.ativo.is_(True))
+        if tipo_item.strip():
+            stmt = stmt.where(ProdutoEstoque.tipo_item == tipo_item.strip().lower())
+        if categoria_id.strip():
+            stmt = stmt.where(ProdutoEstoque.categoria_id == categoria_id.strip())
+        if q.strip():
+            termo = f"%{q.strip()}%"
+            stmt = stmt.where(
+                or_(
+                    ProdutoEstoque.nome.ilike(termo),
+                    ProdutoEstoque.sku.ilike(termo),
+                    ProdutoEstoque.codigo_barras.ilike(termo),
+                    ProdutoEstoque.localizacao_fisica.ilike(termo),
+                )
+            )
+        if so_alerta:
+            alerta_min = ProdutoEstoque.quantidade_atual <= ProdutoEstoque.quantidade_minima
+            alerta_max = (ProdutoEstoque.estoque_maximo > 0) & (
+                ProdutoEstoque.quantidade_atual > ProdutoEstoque.estoque_maximo
+            )
+            stmt = stmt.where(or_(alerta_min, alerta_max))
+        return stmt
+
     def contar(
         self,
         *,
@@ -130,20 +164,41 @@ class EstoqueService:
         categoria_id: str = "",
     ) -> dict[str, int]:
         self.ensure_seed()
-        resultado = self.listar(
-            q=q,
-            page=1,
-            per_page=10_000,
-            apenas_ativos=apenas_ativos,
-            so_alerta=so_alerta,
-            tipo_item=tipo_item,
-            categoria_id=categoria_id,
-        )
-        return {
-            "total": resultado["total"],
-            "alertas": resultado["alertas"],
-            "alertas_maximo": resultado.get("alertas_maximo", 0),
-        }
+        with session_scope() as session:
+            base = select(ProdutoEstoque)
+            base = self._filtros_produto(
+                base,
+                apenas_ativos=apenas_ativos,
+                q=q,
+                tipo_item=tipo_item,
+                categoria_id=categoria_id,
+                so_alerta=so_alerta,
+            )
+            total = int(session.scalar(select(func.count()).select_from(base.subquery())) or 0)
+
+            alerta_min = ProdutoEstoque.quantidade_atual <= ProdutoEstoque.quantidade_minima
+            alerta_max = (ProdutoEstoque.estoque_maximo > 0) & (
+                ProdutoEstoque.quantidade_atual > ProdutoEstoque.estoque_maximo
+            )
+            stmt_min = self._filtros_produto(
+                select(ProdutoEstoque).where(alerta_min),
+                apenas_ativos=apenas_ativos,
+                q=q,
+                tipo_item=tipo_item,
+                categoria_id=categoria_id,
+            )
+            stmt_max = self._filtros_produto(
+                select(ProdutoEstoque).where(alerta_max),
+                apenas_ativos=apenas_ativos,
+                q=q,
+                tipo_item=tipo_item,
+                categoria_id=categoria_id,
+            )
+            alertas = int(session.scalar(select(func.count()).select_from(stmt_min.subquery())) or 0)
+            alertas_maximo = int(
+                session.scalar(select(func.count()).select_from(stmt_max.subquery())) or 0
+            )
+        return {"total": total, "alertas": alertas, "alertas_maximo": alertas_maximo}
 
     def listar(
         self,
@@ -162,45 +217,58 @@ class EstoqueService:
 
         with session_scope() as session:
             cats, fors = self._mapas_auxiliares(session)
-            stmt = select(ProdutoEstoque).order_by(ProdutoEstoque.nome)
-            if apenas_ativos:
-                stmt = stmt.where(ProdutoEstoque.ativo.is_(True))
-            if tipo_item.strip():
-                stmt = stmt.where(ProdutoEstoque.tipo_item == tipo_item.strip().lower())
-            if categoria_id.strip():
-                stmt = stmt.where(ProdutoEstoque.categoria_id == categoria_id.strip())
-            if q.strip():
-                termo = f"%{q.strip()}%"
-                stmt = stmt.where(
-                    or_(
-                        ProdutoEstoque.nome.ilike(termo),
-                        ProdutoEstoque.sku.ilike(termo),
-                        ProdutoEstoque.codigo_barras.ilike(termo),
-                        ProdutoEstoque.localizacao_fisica.ilike(termo),
-                    )
-                )
-            rows = [
+            base = select(ProdutoEstoque)
+            base = self._filtros_produto(
+                base,
+                apenas_ativos=apenas_ativos,
+                q=q,
+                tipo_item=tipo_item,
+                categoria_id=categoria_id,
+                so_alerta=so_alerta,
+            )
+            total = int(session.scalar(select(func.count()).select_from(base.subquery())) or 0)
+            pages = max(1, (total + per_page - 1) // per_page)
+            if page > pages:
+                page = pages
+            offset = (page - 1) * per_page
+            stmt = base.order_by(ProdutoEstoque.nome).offset(offset).limit(per_page)
+            items = [
                 self._enriquecer(r.to_dict(), cats, fors)
                 for r in session.scalars(stmt).all()
             ]
 
-        if so_alerta:
-            rows = [r for r in rows if r.get("alerta_estoque") or r.get("alerta_maximo")]
+            alerta_min = ProdutoEstoque.quantidade_atual <= ProdutoEstoque.quantidade_minima
+            alerta_max = (ProdutoEstoque.estoque_maximo > 0) & (
+                ProdutoEstoque.quantidade_atual > ProdutoEstoque.estoque_maximo
+            )
+            # Contagens de alerta respeitam filtros da lista (sem so_alerta)
+            filt_min = self._filtros_produto(
+                select(ProdutoEstoque).where(alerta_min),
+                apenas_ativos=apenas_ativos,
+                q=q,
+                tipo_item=tipo_item,
+                categoria_id=categoria_id,
+            )
+            filt_max = self._filtros_produto(
+                select(ProdutoEstoque).where(alerta_max),
+                apenas_ativos=apenas_ativos,
+                q=q,
+                tipo_item=tipo_item,
+                categoria_id=categoria_id,
+            )
+            alertas = int(session.scalar(select(func.count()).select_from(filt_min.subquery())) or 0)
+            alertas_maximo = int(
+                session.scalar(select(func.count()).select_from(filt_max.subquery())) or 0
+            )
 
-        total = len(rows)
-        pages = max(1, (total + per_page - 1) // per_page)
-        if page > pages:
-            page = pages
-        start = (page - 1) * per_page
-        items = rows[start : start + per_page]
         return {
             "items": items,
             "total": total,
             "page": page,
             "per_page": per_page,
             "pages": pages,
-            "alertas": sum(1 for r in rows if r.get("alerta_estoque")),
-            "alertas_maximo": sum(1 for r in rows if r.get("alerta_maximo")),
+            "alertas": alertas,
+            "alertas_maximo": alertas_maximo,
         }
 
     def get(self, produto_id: str) -> dict[str, Any] | None:

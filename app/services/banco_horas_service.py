@@ -15,12 +15,14 @@ from sqlalchemy import delete, select
 from app.core.config import Settings, get_settings
 from app.core.dates import date_to_iso, parse_date
 from app.core.formatters import formatar_cpf, normalizar_cpf_digitos
+from app.core.ttl_cache import TtlCache
 from app.db.models import BancoHorasConta, BancoHorasMovimento
 from app.db.session import session_scope
 from app.services.backup_service import BackupService
 from app.services.banco_horas_tempo import formatar_minutos, parse_horas_para_minutos
 
 ABAS = ("saldos", "movimentar", "consulta", "historico")
+_BH_CACHE = TtlCache(300.0)
 
 
 def _payload_sem_keys(reg: dict, *keys: str) -> dict:
@@ -41,13 +43,20 @@ class BancoHorasService:
         return {"contas": [], "movimentos": []}
 
     def invalidar_cache(self) -> None:
-        return None
+        _BH_CACHE.clear()
 
     def _load(self, *, use_cache: bool = True) -> dict:
+        if use_cache:
+            cached = _BH_CACHE.get("all")
+            if cached is not None:
+                return cached
         with session_scope() as session:
             contas = [r.to_dict() for r in session.scalars(select(BancoHorasConta)).all()]
             movimentos = [r.to_dict() for r in session.scalars(select(BancoHorasMovimento)).all()]
-        return {"contas": contas, "movimentos": movimentos}
+        data = {"contas": contas, "movimentos": movimentos}
+        if use_cache:
+            _BH_CACHE.set("all", data)
+        return data
 
     def _save(self, data: dict) -> None:
         with session_scope() as session:
@@ -77,8 +86,10 @@ class BancoHorasService:
                         payload=_payload_sem_keys(m, "id", "cpf"),
                     )
                 )
+        self.invalidar_cache()
 
     def _apos(self) -> None:
+        self.invalidar_cache()
         try:
             self.backup_service.criar_backup_dados()
         except Exception as exc:
