@@ -63,14 +63,14 @@
             <td class="td-acoes">
                 <div class="acoes-inline" role="group" aria-label="Ações">
                     <a href="/cadastro/ficha/{{ s.id_servidor }}" class="btn-table btn-table-ver" title="Ficha"><i class="bi bi-eye"></i></a>
-                    {% if "alterar" in user_perms and ativo %}
+                    {% if "alterar" in user_perms %}
                     <a href="/cadastro/alterar/{{ s.id_servidor }}" class="btn-table btn-table-editar" title="Alterar"><i class="bi bi-pencil"></i></a>
                     {% endif %}
                     <a href="/cadastro/ficha/{{ s.id_servidor }}/pdf" class="btn-table btn-table-pdf" title="Exportar PDF" target="_blank"><i class="bi bi-file-pdf"></i></a>
                     {% if "excluir" in user_perms and ativo %}
                     <form method="post" action="/cadastro/excluir/{{ s.id_servidor }}" class="d-inline"
-                          data-confirm="Excluir logicamente {{ s.nome }} ({{ s.id_servidor }})? O histórico será preservado.">
-                        <button type="submit" class="btn-table btn-table-excluir" title="Excluir"><i class="bi bi-trash"></i></button>
+                          data-confirm="Marcar {{ s.nome }} ({{ s.id_servidor }}) como Inativo? O histórico fica preservado e o nome passa para a aba Inativos.">
+                        <button type="submit" class="btn-table btn-table-excluir" title="Tornar inativo"><i class="bi bi-trash"></i></button>
                     </form>
                     {% endif %}
                 </div>

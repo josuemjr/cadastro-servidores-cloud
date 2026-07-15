@@ -640,7 +640,7 @@ class ServidorService:
             if k in data:
                 registro[k] = data.get(k)
         registro["id_servidor"] = novo_id
-        registro["ativo"] = True
+        registro["ativo"] = bool(data.get("ativo", True))
         kwargs = self._dict_to_row_kwargs(registro)
         with session_scope() as session:
             session.add(ServidorRow(**kwargs))
@@ -671,11 +671,15 @@ class ServidorService:
             for campo in (*CAMPOS_EMERGENCIA, *CAMPOS_PESSOAIS_EXTRA):
                 if campo not in registro:
                     registro[campo] = data.get(campo)
+            if "ativo" in data:
+                registro["ativo"] = bool(data["ativo"])
             kwargs = self._dict_to_row_kwargs(registro)
             for col, val in kwargs.items():
                 if col == "id_servidor":
                     continue
                 setattr(row, col, val)
+            if "ativo" in data:
+                row.ativo = bool(data["ativo"])
         self.invalidar_cache()
         self._apos_alteracao_dados()
         srv = self.get_by_id(id_servidor)

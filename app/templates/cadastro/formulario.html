@@ -45,7 +45,16 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-md-3">
+                        <label class="form-label" for="ativo">Situação</label>
+                        {% set sit_ativa = true if not servidor else (servidor.ativo is not defined or servidor.ativo in [true, True, 1, '1', 'true', 'True', 'sim', 'Sim', 'ativo', 'Ativo']) %}
+                        <select id="ativo" name="ativo" class="form-select" title="Inativo: some da lista Ativos e aparece em Inativos">
+                            <option value="1" {% if sit_ativa %}selected{% endif %}>Ativo</option>
+                            <option value="0" {% if not sit_ativa %}selected{% endif %}>Inativo</option>
+                        </select>
+                        <div class="form-text">Inativo some da aba Ativos e aparece em Inativos.</div>
+                    </div>
+                    <div class="col-md-9">
                         <label class="form-label">Nome *</label>
                         <input type="text" name="nome" class="form-control" required value="{{ servidor.nome | fmt_campo if servidor else '' }}">
                     </div>

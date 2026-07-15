@@ -81,6 +81,10 @@ def _form_to_dict(form) -> dict:
         else:
             data["rg"] = None
             data["dig"] = None
+    # Situação Ativo/Inativo (não faz parte do mapa Excel EDITABLE_FIELDS)
+    if "ativo" in form:
+        raw_ativo = str(form.get("ativo") or "").strip().lower()
+        data["ativo"] = raw_ativo in {"1", "true", "sim", "ativo", "on", "yes"}
     return data
 
 
@@ -181,14 +185,15 @@ async def alterar_buscar(
     tipo: str = Form("nome"),
     user=Depends(require_permission("alterar")),
 ):
+    # Inclui inativos para poder reativar pela Situação no formulário
     if tipo == "id":
-        results = servidores.search(id_servidor=termo)
+        results = servidores.search(id_servidor=termo, apenas_ativos=False)
     elif tipo == "cpf":
-        results = servidores.search(cpf=termo)
+        results = servidores.search(cpf=termo, apenas_ativos=False)
     elif tipo == "rg":
-        results = servidores.search(rg=termo)
+        results = servidores.search(rg=termo, apenas_ativos=False)
     else:
-        results = servidores.search(termo=termo)
+        results = servidores.search(termo=termo, apenas_ativos=False)
     return render(templates, request, "cadastro/alterar_busca.html",
                   _ctx(request, user, results=results, termo=termo, tipo=tipo))
 
@@ -213,8 +218,9 @@ async def alterar_post(id_servidor: str, request: Request, user=Depends(require_
     updated = servidores.update(id_servidor, data)
     auditoria.registrar_alteracoes(user.username, user.ip, id_servidor, anterior, updated.to_dict())
     nome_q = quote(updated.nome or "")
+    visao = "ativos" if updated.ativo else "inativos"
     return RedirectResponse(
-        f"/cadastro/?msg=alterado&nome={nome_q}",
+        f"/cadastro/?visao={visao}&msg=alterado&nome={nome_q}",
         status_code=303,
     )
 
