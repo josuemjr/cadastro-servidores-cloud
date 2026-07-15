@@ -40,3 +40,11 @@ Sistema web local para gestão de servidores escolares (Secretaria da Educação
 ## Tecnologias
 
 Python 3.12+ | FastAPI | OpenPyXL | ReportLab | Bootstrap 5 | Chart.js | DataTables
+
+## Publicacao na nuvem (Render + Supabase)
+
+Repositorio: https://github.com/josuemjr/cadastro-servidores
+
+Na pasta `cloud-migration` (irma desta pasta no OneDrive), siga `PASSO_A_PASSO_NUVEM.txt` ou execute `publicar_nuvem.ps1` com `secrets.env`.
+
+Variaveis essenciais no Render: `DATABASE_URL`, `SECRET_KEY`, `COOKIE_SECURE=true`, `ENABLE_NETWORK_DISCOVERY=false`, `MATRICULAS_URL`.
