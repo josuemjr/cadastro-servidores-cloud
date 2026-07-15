@@ -16,7 +16,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
     <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet" integrity="sha384-ok3J6xA9oQqai5C9ytYveFsBeKgoGk4T+NExsr6hoIKjZdv9SJcmx2mafwUWRNf9" crossorigin="anonymous">
-    <link href="/static/css/app.css?v=20260715h" rel="stylesheet">
+    <link href="/static/css/app.css?v=20260715i" rel="stylesheet">
     <link rel="icon" type="image/x-icon" href="/static/icon.ico">
     {% block extra_css %}{% endblock %}
 </head>
@@ -46,8 +46,13 @@
 <div class="app-wrapper">
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-header">
-            <span class="sidebar-eyebrow">Sistema Escolar</span>
-            <span class="sidebar-title">Cadastro de Servidores</span>
+            <span class="sidebar-brand-icon" aria-hidden="true"><i class="bi bi-mortarboard-fill"></i></span>
+            <div>
+                <span class="sidebar-title">{{ app_name }}</span>
+                {% if school_name %}
+                <span class="sidebar-school">{{ school_name }}</span>
+                {% endif %}
+            </div>
         </div>
         <nav class="sidebar-nav">
             <a href="/dashboard/" class="nav-item {% if request.url.path.startswith('/dashboard') %}active{% endif %}">
