@@ -3,7 +3,7 @@ services:
     name: cadastro-servidores
     runtime: docker
     plan: free
-    healthCheckPath: /auth/login
+    healthCheckPath: /health
     envVars:
       - key: ENABLE_NETWORK_DISCOVERY
         value: "false"

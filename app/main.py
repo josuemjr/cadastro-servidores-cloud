@@ -49,27 +49,36 @@ async def lifespan(app: FastAPI):
     settings.logs_dir.mkdir(parents=True, exist_ok=True)
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     from loguru import logger
+    import threading
 
     from app.core.network_discovery import start_discovery_responder, stop_discovery_responder
     from app.db.bootstrap import bootstrap_database
     from app.services.backup_service import BackupService
 
+    # Na nuvem: bootstrap completo em background para o processo aceitar /health
+    # em <5s (limite do Render Free). Sem isso o cold start vira 502 Bad Gateway.
     try:
-        bootstrap_database()
+        if settings.is_cloud_runtime:
+
+            def _boot_bg() -> None:
+                try:
+                    bootstrap_database()
+                    logger.info("Bootstrap PostgreSQL (nuvem) concluído em background")
+                except Exception as exc:
+                    logger.error(f"Bootstrap em background falhou: {exc}")
+
+            threading.Thread(target=_boot_bg, daemon=True, name="db-boot").start()
+            logger.info("Bootstrap PostgreSQL iniciado em background (cold start rápido)")
+        else:
+            bootstrap_database()
+            try:
+                BackupService(settings).criar_backup_excel_se_pendente(forcar_diario=True)
+                BackupService(settings).criar_backup_sei_se_pendente(forcar_diario=True)
+            except Exception as exc:
+                logger.warning(f"Backup na inicialização ignorado: {exc}")
     except RuntimeError as exc:
         logger.error(str(exc))
         raise
-
-    # Backup Excel do dia / pendente (não bloqueia a subida se falhar)
-    # Na nuvem o disco é efêmero — pular para acelerar o cold start
-    if not settings.is_cloud_runtime:
-        try:
-            BackupService(settings).criar_backup_excel_se_pendente(forcar_diario=True)
-            BackupService(settings).criar_backup_sei_se_pendente(forcar_diario=True)
-        except Exception as exc:
-            logger.warning(f"Backup na inicialização ignorado: {exc}")
-    else:
-        logger.info("Backup na inicialização ignorado (runtime de nuvem)")
 
     if settings.enable_network_discovery:
         start_discovery_responder(settings.port)
@@ -112,6 +121,12 @@ app.include_router(auditoria.router)
 app.include_router(configuracoes.router)
 app.include_router(router_users)
 app.include_router(backup.router)
+
+
+@app.get("/health")
+async def health():
+    """Health check rápido para o Render (limite ~5s). Sem banco/template."""
+    return JSONResponse({"status": "ok", "service": "cadastro-servidores"})
 
 
 @app.get("/")
