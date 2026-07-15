@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, breadcrumb %}
+{% block title %}Ficha - {{ servidor.nome }}{% endblock %}
+{% block content %}
+{{ breadcrumb([
+    {'label': 'Cadastro', 'url': '/cadastro/'},
+    {'label': 'Ficha', 'url': ''},
+    {'label': servidor.nome, 'url': ''},
+]) }}
+{% call page_header('bi-person-vcard', 'Ficha Funcional', servidor.id_servidor ~ ' — ' ~ servidor.nome) %}
+    <a href="/cadastro/" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Voltar ao Cadastro</a>
+    {% if "alterar" in user_perms %}
+    <a href="/cadastro/alterar/{{ servidor.id_servidor }}" class="btn btn-primary"><i class="bi bi-pencil"></i> Alterar</a>
+    {% endif %}
+    <a href="/cadastro/ficha/{{ servidor.id_servidor }}/pdf" class="btn-pdf" target="_blank"><i class="bi bi-file-pdf"></i> Exportar PDF</a>
+{% endcall %}
+{% call modulo_card('ficha-card') %}
+        {% for section, fields in [
+            ('Dados Pessoais', ['id_servidor','perfil','nome','rg','cpf','nascimento','idade','sexo','raca_cor','deficiencia','deficiencia_tipo','deficiencia_detalhe','deficiencia_multipla','deficiencia_multipla_descricao']),
+            ('Escolaridade', ['escolaridade_grau','escolaridade_situacao']),
+            ('Dados Funcionais', ['quadro','cargo_funcao','cat','di','rs_pv','faixa_nivel','tipo','data','escola_sede','acumulacao']),
+            ('Jornada', ['jornada','carga_horaria','carga_suplementar','noturno']),
+            ('Atribuição', ['tipo_atribuicao','disciplina','turma','turno']),
+            ('Afastamento', ['afastamento','funcao','orgao','municipio']),
+            ('Contatos', ['celular','email_pessoal','email_microsoft','email_google']),
+            ('Emergência — 1º Contato', ['contato','parentesco','telefone']),
+            ('Emergência — 2º Contato', ['contato2','parentesco2','telefone2']),
+            ('Complemento', ['observacoes']),
+        ] %}
+        <h5 class="ficha-section">{{ section }}</h5>
+        <div class="row g-2 mb-3">
+            {% for f in fields %}
+            <div class="col-md-4 col-lg-3">
+                <div class="ficha-field">
+                    <span class="ficha-label">{{ field_labels.get(f, f) }}</span>
+                    <span class="ficha-value">{% if f == 'rg' %}{{ servidor.rg | fmt_rg(servidor.dig) or '—' }}{% else %}{{ servidor.get(f) | fmt_valor(f) or '—' }}{% endif %}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endfor %}
+{% endcall %}
+{% endblock %}

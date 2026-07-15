@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, flash_messages %}
+{% block title %}Backup - {{ app_name }}{% endblock %}
+{% block content %}
+{% call page_header('bi-cloud-arrow-up', 'Backup', 'Cópias de segurança do cadastro') %}
+    <form method="post" action="/backup/criar" class="d-inline">
+        <button type="submit" class="btn-backup"><i class="bi bi-plus"></i> Backup JSON</button>
+    </form>
+    <form method="post" action="/backup/criar-excel" class="d-inline">
+        <button type="submit" class="btn-excel"><i class="bi bi-file-earmark-excel"></i> Backup Excel</button>
+    </form>
+{% endcall %}
+
+{% set ok = request.query_params.get('ok') %}
+{% if ok == 'dados' %}
+{{ flash_messages(msg='Backup JSON criado com sucesso.') }}
+{% elif ok == 'excel' %}
+{{ flash_messages(msg='Planilha Excel gerada: ' ~ request.query_params.get('arquivo', '') ~ ' (pasta backups/).') }}
+{% elif ok == 'excluido' %}
+{{ flash_messages(msg='Backup excluído com sucesso.') }}
+{% elif ok %}
+{{ flash_messages(msg='Backup criado com sucesso.') }}
+{% endif %}
+{{ flash_messages(erro=request.query_params.get('erro') or '') }}
+
+{{ flash_messages(info='JSON — recuperação rápida do sistema (gerado automaticamente a cada alteração). Excel — cópia de segurança legível/externa (automática no máximo 1× por hora; botão acima força imediato).') }}
+
+{% if excel_status %}
+{% if excel_status.pendente %}
+{% set excel_msg %}Backup Excel automático: {% if excel_status.ultimo_em %}último em {{ excel_status.ultimo_em }}{% else %}ainda não gerado{% endif %}. Pendente de geração.{% endset %}
+{{ flash_messages(warning=excel_msg) }}
+{% else %}
+<div class="alert alert-secondary alert-dismissible fade show py-2 mb-3" role="alert">
+    <i class="bi bi-file-earmark-excel"></i>
+    Backup Excel automático:
+    {% if excel_status.ultimo_em %}
+        último em <strong>{{ excel_status.ultimo_em }}</strong>
+    {% else %}
+        <strong>ainda não gerado</strong>
+    {% endif %}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+</div>
+{% endif %}
+{% endif %}
+
+{% call modulo_card() %}
+<table class="table table-hover datatable">
+    <thead><tr><th>Arquivo</th><th>Tipo</th><th>Data</th><th>Hora</th><th>Tamanho (KB)</th><th class="text-end">Ações</th></tr></thead>
+    <tbody>
+        {% for b in backups %}
+        <tr>
+            <td>{{ b.nome }}</td>
+            <td>{{ b.tipo }}</td>
+            <td>{{ b.data }}</td>
+            <td>{{ b.hora }}</td>
+            <td>{{ b.tamanho_kb }}</td>
+            <td class="td-acoes">
+                <div class="acoes-inline" role="group" aria-label="Ações">
+                <a href="/backup/download/{{ b.nome }}" class="btn-table btn-table-baixar" title="Baixar"><i class="bi bi-download"></i></a>
+                <form method="post" action="/backup/excluir" class="d-inline"
+                      data-confirm="Excluir o backup {{ b.nome }}?">
+                    <input type="hidden" name="nome" value="{{ b.nome }}">
+                    <button type="submit" class="btn-table btn-table-excluir" title="Excluir"><i class="bi bi-trash"></i></button>
+                </form>
+                </div>
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-muted text-center">Nenhum backup encontrado</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endcall %}
+{% endblock %}

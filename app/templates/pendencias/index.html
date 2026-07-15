@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, flash_messages, empty_state %}
+{% block title %}Pendências - {{ app_name }}{% endblock %}
+{% block content %}
+{% set total_itens = dados | sum(attribute='total') %}
+{% call page_header('bi-exclamation-triangle', 'Pendências',
+    total_itens ~ ' pendência(s) em ' ~ (dados|length) ~ ' servidor(es) — lista completa abaixo') %}
+    <button type="button" class="btn btn-outline-primary btn-sm btn-atualizar-pendencias" id="btnAtualizarPendencias" title="Recalcular pendências a partir do cadastro atual">
+        <i class="bi bi-arrow-clockwise"></i> Atualizar
+    </button>
+    <a href="/pendencias/pdf" class="btn-pdf" target="_blank"><i class="bi bi-file-pdf"></i> Exportar PDF</a>
+{% endcall %}
+
+{% if atualizado_agora %}
+{{ flash_messages(msg='Pendências atualizadas com base no cadastro atual' ~ ((' (' ~ gerado_em ~ ')') if gerado_em else '') ~ '.') }}
+{% elif gerado_em %}
+<p class="text-muted small mb-2" id="pendenciasGeradoEm">Verificação em {{ gerado_em }}</p>
+{% endif %}
+
+{% call modulo_card() %}
+<table class="table table-hover datatable datatable-pendencias" id="tabelaPendencias">
+    <thead>
+        <tr>
+            <th>Servidor</th>
+            <th class="text-center">Qtd</th>
+            <th>Pendências</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for d in dados %}
+        <tr>
+            <td class="text-nowrap">
+                <a href="/cadastro/alterar/{{ d.id_servidor }}" class="link-pendencia-servidor" title="Abrir cadastro para completar">{{ d.servidor }}</a>
+            </td>
+            <td class="text-center" data-order="{{ d.total }}">{{ d.total }}</td>
+            <td class="td-pendencias" data-search="{{ d.pendencia }}">
+                {% for p in d.pendencias %}
+                <span class="badge bg-warning text-dark me-1 mb-1">{{ p }}</span>
+                {% endfor %}
+            </td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="3">
+                {{ empty_state(
+                    'Nenhuma pendência encontrada no cadastro.',
+                    cta_href='/cadastro/',
+                    cta_label='Ir ao Cadastro',
+                    icon='bi-check2-circle'
+                ) }}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endcall %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const btn = document.getElementById("btnAtualizarPendencias");
+    if (!btn) return;
+
+    function atualizarPendencias() {
+        btn.disabled = true;
+        const icon = btn.querySelector("i");
+        if (icon) icon.classList.add("spin-pendencias");
+        const url = "/pendencias/?atualizado=1&_=" + Date.now();
+        window.location.href = url;
+    }
+
+    btn.addEventListener("click", atualizarPendencias);
+
+    // Ao voltar para a aba/página, oferececalcula (evita lista desatualizada)
+    window.addEventListener("pageshow", function (event) {
+        if (event.persisted) {
+            window.location.reload();
+        }
+    });
+})();
+</script>
+<style>
+@keyframes spin-pendencias-kf {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+.spin-pendencias {
+    display: inline-block;
+    animation: spin-pendencias-kf 0.8s linear infinite;
+}
+.btn-atualizar-pendencias {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 600;
+}
+#tabelaPendencias td.td-pendencias {
+    white-space: normal;
+    vertical-align: top;
+    max-width: 48rem;
+}
+#tabelaPendencias .link-pendencia-servidor {
+    color: inherit;
+    text-decoration: none;
+    font-weight: 600;
+}
+#tabelaPendencias .link-pendencia-servidor:hover {
+    color: var(--fluent-blue, #0d6efd);
+    text-decoration: underline;
+}
+/* Evita cortar badges em várias linhas no wrapper do DataTables */
+#tabelaPendencias_wrapper > .row.dt-table-scroll,
+#tabelaPendencias_wrapper > .row:nth-child(2) {
+    overflow-y: visible;
+}
+</style>
+{% endblock %}

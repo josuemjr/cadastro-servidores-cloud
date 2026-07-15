@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ titulo }} - {{ app_name }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center py-5 px-4">
+                <div class="mb-3">
+                    <i class="bi bi-eye-fill text-primary" style="font-size: 3rem;"></i>
+                </div>
+                <h2 class="h4 mb-2">Acesso somente para consulta</h2>
+                <p class="text-muted mb-4">
+                    Seu perfil (<strong>{{ perfil_label }}</strong>) permite apenas visualizar informações.
+                    A operação de <strong>{{ acao }}</strong> não está disponível para você.
+                </p>
+                <div class="alert alert-info text-start mb-4">
+                    <i class="bi bi-info-circle"></i>
+                    Você pode consultar servidores, gerar relatórios e exportar PDFs.
+                    Para incluir, alterar ou excluir registros, solicite acesso ao perfil
+                    <strong>Gestão</strong> ou <strong>Administrador</strong>.
+                </div>
+                <div class="d-flex gap-2 justify-content-center flex-wrap">
+                    <a href="/cadastro/" class="btn btn-primary"><i class="bi bi-search"></i> Ir para Consulta</a>
+                    <a href="/dashboard/" class="btn btn-outline-secondary"><i class="bi bi-speedometer2"></i> Dashboard</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

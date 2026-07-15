@@ -1,0 +1,145 @@
+/* Tema institucional — claro / escuro via data-bs-theme */
+:root {
+    --sidebar-width: 268px;
+    --topbar-height: 58px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+    --fluent-blue: #0B6BCB;
+    --fluent-blue-dark: #0958A8;
+    --fluent-blue-soft: rgba(11, 107, 203, 0.12);
+    --fluent-bg: #EEF2F7;
+    --fluent-bg-accent: #E4EBF5;
+    --fluent-card: #FFFFFF;
+    --fluent-border: #D5DEE9;
+    --fluent-text: #1B2430;
+    --fluent-text-secondary: #5B6B7C;
+    --sidebar-bg: #12233F;
+    --sidebar-bg-end: #0D1A30;
+    --sidebar-text: #E8EEF6;
+    --sidebar-muted: rgba(232, 238, 246, 0.55);
+    --sidebar-hover: rgba(255, 255, 255, 0.08);
+    --sidebar-active: #0B6BCB;
+    --sidebar-active-bar: #5EC8F7;
+    --table-header-bg: #E7F1FB;
+    --table-sticky-bg: #F0F6FC;
+    --table-row-hover: #F3F8FD;
+    --edu-accent: #0A4D8C;
+    --pdf-red: #B91C1C;
+    --pdf-red-hover: #991B1B;
+    --excel-green: #15803D;
+    --excel-green-hover: #166534;
+    --backup-teal: #0F766E;
+    --backup-teal-hover: #115E59;
+    --excluir-red: #B91C1C;
+    --excluir-red-hover: #7F1D1D;
+    --restaurar-amber: #D97706;
+    --restaurar-amber-hover: #B45309;
+    --importar-slate: #475569;
+    --importar-slate-hover: #334155;
+    --kpi-success: #0F7B3A;
+    --kpi-info: #0A8A96;
+    --kpi-warning: #C47F00;
+    --kpi-danger: #C42B2B;
+    --kpi-pink: #C2186B;
+    --kpi-teal: #0A8A96;
+    --kpi-purple: #6B3FA0;
+    --kpi-secondary: #5C6BC0;
+    --kpi-dark: #4A5568;
+    --focus-ring: 0 0 0 3px rgba(11, 107, 203, 0.22);
+    --topbar-btn-hover: rgba(11, 107, 203, 0.08);
+    --login-page-bg:
+        radial-gradient(ellipse 70% 55% at 50% 35%, rgba(11, 107, 203, 0.55) 0%, transparent 70%),
+        linear-gradient(155deg, #0A4D8C 0%, #0958A8 38%, #12233F 100%);
+    --login-card-bg: #FFFFFF;
+    --login-card-border: rgba(255, 255, 255, 0.22);
+    --login-card-shadow: 0 24px 64px rgba(8, 28, 58, 0.35);
+    --login-brand: #0A4D8C;
+    --login-lead: #5B6B7C;
+    --login-eyebrow: #0B6BCB;
+    --login-field-bg: rgba(15, 76, 117, 0.03);
+    --login-field-border: rgba(15, 76, 117, 0.28);
+    --login-field-text: #1B2430;
+    --login-field-muted: rgba(11, 58, 91, 0.55);
+    --login-field-focus: #0B6BCB;
+}
+
+[data-bs-theme="dark"] {
+    --fluent-blue: #4DA3FF;
+    --fluent-blue-dark: #7BBCFF;
+    --fluent-blue-soft: rgba(77, 163, 255, 0.16);
+    --fluent-bg: #0B1220;
+    --fluent-bg-accent: #111A2B;
+    --fluent-card: #151E2E;
+    --fluent-border: #2A3648;
+    --fluent-text: #E8EEF6;
+    --fluent-text-secondary: #9AA8BA;
+    --sidebar-bg: #080E1A;
+    --sidebar-bg-end: #0B1220;
+    --sidebar-text: #E8EEF6;
+    --sidebar-muted: rgba(232, 238, 246, 0.45);
+    --sidebar-hover: rgba(255, 255, 255, 0.06);
+    --sidebar-active: #1A4F8C;
+    --sidebar-active-bar: #5EC8F7;
+    --table-header-bg: #1C2A3F;
+    --table-sticky-bg: #182436;
+    --table-row-hover: #1A273A;
+    --edu-accent: #7BBCFF;
+    --pdf-red: #F07178;
+    --pdf-red-hover: #FF8A90;
+    --excel-green: #4ADE80;
+    --excel-green-hover: #86EFAC;
+    --backup-teal: #2DD4BF;
+    --backup-teal-hover: #5EEAD4;
+    --excluir-red: #F07178;
+    --excluir-red-hover: #FF8A90;
+    --restaurar-amber: #FBBF24;
+    --restaurar-amber-hover: #FCD34D;
+    --importar-slate: #94A3B8;
+    --importar-slate-hover: #CBD5E1;
+    --kpi-success: #3DDB8A;
+    --kpi-info: #3DD4E0;
+    --kpi-warning: #F0C14A;
+    --kpi-danger: #FF7A7A;
+    --kpi-pink: #FF7AB8;
+    --kpi-teal: #3DD4E0;
+    --kpi-purple: #C4A0FF;
+    --kpi-secondary: #9AA8FF;
+    --kpi-dark: #B0B8C4;
+    --focus-ring: 0 0 0 3px rgba(77, 163, 255, 0.28);
+    --topbar-btn-hover: rgba(77, 163, 255, 0.12);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.35);
+    --login-page-bg:
+        radial-gradient(ellipse 65% 50% at 50% 30%, rgba(11, 107, 203, 0.35) 0%, transparent 68%),
+        linear-gradient(155deg, #0B1220 0%, #12233F 45%, #0A4D8C 100%);
+    --login-card-bg: #151E2E;
+    --login-card-border: rgba(255, 255, 255, 0.08);
+    --login-card-shadow: 0 28px 72px rgba(0, 0, 0, 0.45);
+    --login-brand: #E8EEF6;
+    --login-lead: #9AA8BA;
+    --login-eyebrow: #4DA3FF;
+    --login-field-bg: rgba(255, 255, 255, 0.04);
+    --login-field-border: rgba(255, 255, 255, 0.23);
+    --login-field-text: #E8EEF6;
+    --login-field-muted: rgba(232, 238, 245, 0.55);
+    --login-field-focus: #4DA3FF;
+    color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    font-family: "Segoe UI", "Segoe UI Variable", -apple-system, BlinkMacSystemFont, sans-serif;
+    background:
+        radial-gradient(1200px 500px at 100% -10%, var(--fluent-blue-soft), transparent 55%),
+        var(--fluent-bg);
+    color: var(--fluent-text);
+    margin: 0;
+    min-height: 100vh;
+}
+
+.app-wrapper { display: flex; min-height: 100vh; }
+

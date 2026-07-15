@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, flash_messages, empty_state %}
+{% block title %}Prontuário Funcional - {{ app_name }}{% endblock %}
+{% block content %}
+{% set counts = contagens if contagens is defined else {'recebidos': 0, 'enviados': 0, 'historico': 0} %}
+{% set tipo_form = tipo_edicao if tipo_edicao else (aba if aba in ('recebidos', 'enviados') else 'recebidos') %}
+{% set unidade_label = 'Unidade Escolar de Origem' if tipo_form == 'recebidos' else 'Unidade Escolar de Destino' %}
+{% set data_label = 'Data de entrada na escola' if tipo_form == 'recebidos' else 'Data de saída / transferência da escola' %}
+{% set status = status if status is defined else '' %}
+
+{% set cargos = (listas.get('cargo', []) if listas is defined and listas else []) %}
+{% call page_header('bi-folder2-open', 'Prontuário Funcional', 'Recebimento e envio de prontuários entre unidades escolares') %}
+    <a href="/prontuario-funcional/excel?aba={{ aba }}&q={{ q }}&motivo={{ motivo }}&unidade={{ unidade }}&data_ini={{ data_ini }}&data_fim={{ data_fim }}&status={{ status }}"
+       class="btn-excel"><i class="bi bi-file-earmark-excel"></i> Exportar Excel</a>
+    <a href="/prontuario-funcional/pdf?aba={{ aba }}&q={{ q }}&motivo={{ motivo }}&unidade={{ unidade }}&data_ini={{ data_ini }}&data_fim={{ data_fim }}&status={{ status }}"
+       class="btn-pdf" target="_blank"><i class="bi bi-file-pdf"></i> Exportar PDF</a>
+{% endcall %}
+
+{{ flash_messages(msg=msg, erro=erro) }}
+
+<nav class="filter-toolbar module-tabs" aria-label="Tipos de movimentação">
+    <span class="filter-toolbar-label">Movimentações</span>
+    <a href="?aba=recebidos" class="filter-chip {% if aba == 'recebidos' %}active{% endif %}">
+        Receber prontuário <span class="badge bg-secondary">{{ counts.recebidos }}</span>
+    </a>
+    <a href="?aba=enviados" class="filter-chip {% if aba == 'enviados' %}active{% endif %}">
+        Enviar prontuário <span class="badge bg-secondary">{{ counts.enviados }}</span>
+    </a>
+    <a href="?aba=historico" class="filter-chip {% if aba == 'historico' %}active{% endif %}">
+        Histórico <span class="badge bg-secondary">{{ counts.historico }}</span>
+    </a>
+</nav>
+
+<form class="filter-toolbar search-toolbar-form mb-3" method="get" action="/prontuario-funcional/">
+    <input type="hidden" name="aba" value="{{ aba }}">
+    <span class="filter-toolbar-label"><i class="bi bi-funnel"></i> Filtros</span>
+    <input name="q" class="form-control search-toolbar-input" placeholder="Nome ou CPF..." value="{{ q }}">
+    <input name="unidade" class="form-control" style="max-width:12rem" placeholder="Unidade escolar" value="{{ unidade }}">
+    <select name="motivo" class="form-select" style="max-width:12rem">
+        <option value="">Todos os motivos</option>
+        {% for m in motivos %}
+        <option value="{{ m }}" {% if motivo == m %}selected{% endif %}>{{ m }}</option>
+        {% endfor %}
+    </select>
+    <select name="status" class="form-select" style="max-width:12rem">
+        <option value="">Todos os status</option>
+        <option value="registrado" {% if status == 'registrado' %}selected{% endif %}>Pendentes (registrado)</option>
+        <option value="confirmado" {% if status == 'confirmado' %}selected{% endif %}>Confirmados</option>
+    </select>
+    <input type="date" name="data_ini" class="form-control" style="max-width:10rem" value="{{ data_ini }}" title="Período início">
+    <input type="date" name="data_fim" class="form-control" style="max-width:10rem" value="{{ data_fim }}" title="Período fim">
+    <button type="submit" class="btn btn-primary btn-sm">Filtrar</button>
+    {% if q or motivo or unidade or data_ini or data_fim or status %}
+    <a href="?aba={{ aba }}" class="btn btn-outline-secondary btn-sm" title="Limpar"><i class="bi bi-x-lg"></i></a>
+    {% endif %}
+</form>
+
+{% if historico_titulo %}
+{{ flash_messages(info=historico_titulo) }}
+{% endif %}
+
+{% if pode_editar and aba in ('recebidos', 'enviados') %}
+{% call modulo_card('mb-3') %}
+<h5 class="card-section-title">
+    {% if editando %}
+    <i class="bi bi-pencil"></i> Alterar registro {{ editando.id }}
+    {% else %}
+    <i class="bi bi-plus-circle"></i>
+    {% if aba == 'recebidos' %}Receber prontuário{% else %}Enviar prontuário{% endif %}
+    {% endif %}
+</h5>
+<form method="post"
+      action="{% if editando %}/prontuario-funcional/alterar/{{ tipo_form }}/{{ editando.id }}{% else %}/prontuario-funcional/incluir/{{ aba }}{% endif %}">
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label">Nome do Servidor *</label>
+            <input name="nome" class="form-control" required maxlength="200"
+                   value="{{ editando.nome if editando else '' }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">CPF</label>
+            <input name="cpf" class="form-control" maxlength="14"
+                   placeholder="000.000.000-00" inputmode="numeric"
+                   value="{{ editando.cpf if editando else '' }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Cargo/Função</label>
+            <select name="cargo_funcao" class="form-select">
+                <option value="">Selecione</option>
+                {% if editando and editando.cargo_funcao and editando.cargo_funcao not in cargos %}
+                <option value="{{ editando.cargo_funcao }}" selected>{{ editando.cargo_funcao }}</option>
+                {% endif %}
+                {% for v in cargos %}
+                <option value="{{ v }}" {% if editando and editando.cargo_funcao == v %}selected{% endif %}>{{ v }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">{{ unidade_label }}</label>
+            <input name="unidade_escolar" class="form-control" maxlength="300"
+                   value="{{ editando.unidade_escolar if editando else '' }}"
+                   placeholder="Digite o nome da unidade escolar">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Motivo</label>
+            <select name="motivo" class="form-select">
+                <option value="">Selecione</option>
+                {% for m in motivos %}
+                <option value="{{ m }}" {% if editando and editando.motivo == m %}selected{% endif %}>{{ m }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">{{ data_label }}</label>
+            <input type="date" name="a_partir_de" class="form-control"
+                   value="{{ editando.a_partir_de | fmt_data_input if editando and editando.a_partir_de else '' }}">
+            <div class="form-text">Data em que o servidor entrou ou saiu desta escola.</div>
+        </div>
+        <div class="col-12">
+            <label class="form-label">Observações</label>
+            <textarea name="observacoes" class="form-control" rows="2" maxlength="2000">{{ editando.observacoes if editando else '' }}</textarea>
+            <div class="form-text">Após incluir, use “Confirmar” na tabela quando o prontuário físico for recebido ou enviado.</div>
+        </div>
+        <div class="col-12 d-flex gap-2">
+            <button type="submit" class="btn btn-primary">
+                {% if editando %}Salvar alterações{% else %}Incluir{% endif %}
+            </button>
+            {% if editando %}
+            <a href="/prontuario-funcional/?aba={{ aba }}" class="btn btn-outline-secondary">Cancelar</a>
+            {% endif %}
+        </div>
+    </div>
+</form>
+{% endcall %}
+{% endif %}
+
+{% call modulo_card() %}
+{% set n_cols = 9 %}
+{% if aba == 'historico' %}
+{% set n_cols = n_cols + 2 %}
+{% elif pode_editar or pode_excluir %}
+{% set n_cols = n_cols + 1 %}
+{% endif %}
+<h5 class="card-section-title">
+    {% if aba == 'recebidos' %}Prontuários recebidos
+    {% elif aba == 'enviados' %}Prontuários enviados
+    {% else %}Histórico completo{% endif %}
+    <span class="badge bg-primary ms-1">{{ itens|length }}</span>
+</h5>
+<div class="table-responsive">
+<table class="table table-hover datatable table-consulta-nowrap mb-0">
+    <thead>
+        <tr>
+            {% if aba == 'historico' %}<th>Tipo</th>{% endif %}
+            <th>Nome</th>
+            <th>CPF</th>
+            <th>Cargo/Função</th>
+            <th>{% if aba == 'recebidos' %}Origem{% elif aba == 'enviados' %}Destino{% else %}Unidade{% endif %}</th>
+            <th>Motivo</th>
+            <th>{% if aba == 'recebidos' %}Entrada{% elif aba == 'enviados' %}Saída{% else %}Data{% endif %}</th>
+            <th>Status</th>
+            <th>Usuário</th>
+            <th>Registro</th>
+            {% if (pode_editar or pode_excluir) and aba != 'historico' %}<th class="text-end">Ações</th>{% endif %}
+            {% if aba == 'historico' %}<th class="text-end">Histórico</th>{% endif %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in itens %}
+        {% set tipo_item = item.tipo if item.tipo else aba %}
+        <tr>
+            {% if aba == 'historico' %}
+            <td>
+                {% if tipo_item == 'recebidos' %}
+                <span class="badge text-bg-success">Recebido</span>
+                {% else %}
+                <span class="badge text-bg-primary">Enviado</span>
+                {% endif %}
+            </td>
+            {% endif %}
+            <td>{{ item.nome }}</td>
+            <td class="text-nowrap">{{ item.cpf or '—' }}</td>
+            <td>{{ item.cargo_funcao or '—' }}</td>
+            <td>{{ item.unidade_escolar or '—' }}</td>
+            <td>{{ item.motivo or '—' }}</td>
+            <td class="text-nowrap">{{ item.a_partir_de | fmt_data if item.a_partir_de else '—' }}</td>
+            <td>
+                {% if item.status == 'confirmado' %}
+                <span class="badge text-bg-success" title="{% if item.confirmado_em %}Confirmado em {{ item.confirmado_em }}{% if item.confirmado_por %} por {{ item.confirmado_por }}{% endif %}{% endif %}">Confirmado</span>
+                {% else %}
+                <span class="badge text-bg-warning">Registrado</span>
+                {% endif %}
+            </td>
+            <td>{{ item.usuario or '—' }}</td>
+            <td class="text-nowrap">{{ item.criado_em or '—' }}</td>
+            {% if aba == 'historico' %}
+            <td class="td-acoes">
+                <div class="acoes-inline" role="group" aria-label="Ações">
+                <a href="/prontuario-funcional/historico/{{ item.cpf | replace('.', '') | replace('-', '') }}" class="btn-table btn-table-buscar" title="Histórico do servidor">
+                    <i class="bi bi-clock-history"></i>
+                </a>
+                </div>
+            </td>
+            {% elif pode_editar or pode_excluir %}
+            <td class="td-acoes">
+                <div class="acoes-inline" role="group" aria-label="Ações">
+                <a href="/prontuario-funcional/historico/{{ item.cpf | replace('.', '') | replace('-', '') }}" class="btn-table btn-table-buscar" title="Histórico">
+                    <i class="bi bi-clock-history"></i>
+                </a>
+                {% if pode_editar and item.status != 'confirmado' %}
+                <form method="post" action="/prontuario-funcional/confirmar/{{ tipo_item }}" class="d-inline"
+                      data-confirm="Confirmar {% if tipo_item == 'recebidos' %}recebimento{% else %}envio{% endif %} do prontuário de {{ item.nome }}?"
+                      data-confirm-ok="Confirmar">
+                    <input type="hidden" name="id_reg" value="{{ item.id }}">
+                    <button type="submit" class="btn-table btn-table-confirmar" title="{% if tipo_item == 'recebidos' %}Confirmar recebimento{% else %}Confirmar envio{% endif %}">
+                        <i class="bi bi-check2-circle"></i>
+                    </button>
+                </form>
+                {% endif %}
+                {% if pode_editar %}
+                <a href="/prontuario-funcional/alterar/{{ tipo_item }}/{{ item.id }}" class="btn-table btn-table-editar" title="Alterar">
+                    <i class="bi bi-pencil"></i>
+                </a>
+                {% endif %}
+                {% if pode_excluir %}
+                <form method="post" action="/prontuario-funcional/excluir/{{ tipo_item }}" class="d-inline"
+                      data-confirm="Excluir o registro de {{ item.nome }}?">
+                    <input type="hidden" name="id_reg" value="{{ item.id }}">
+                    <button type="submit" class="btn-table btn-table-excluir" title="Excluir"><i class="bi bi-trash"></i></button>
+                </form>
+                {% endif %}
+                </div>
+            </td>
+            {% endif %}
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="{{ n_cols }}">
+                {% if pode_editar and aba in ('recebidos', 'enviados') %}
+                {{ empty_state(
+                    'Nenhum registro encontrado.',
+                    hint='Use o formulário acima para incluir.',
+                    icon='bi-folder2-open'
+                ) }}
+                {% else %}
+                {{ empty_state('Nenhum registro encontrado.', icon='bi-folder2-open') }}
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endcall %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const input = document.querySelector('input[name="cpf"]');
+    if (!input) return;
+    input.addEventListener('input', function () {
+        let d = this.value.replace(/\D/g, '').slice(0, 11);
+        if (d.length > 9) {
+            this.value = d.slice(0,3) + '.' + d.slice(3,6) + '.' + d.slice(6,9) + '-' + d.slice(9);
+        } else if (d.length > 6) {
+            this.value = d.slice(0,3) + '.' + d.slice(3,6) + '.' + d.slice(6);
+        } else if (d.length > 3) {
+            this.value = d.slice(0,3) + '.' + d.slice(3);
+        } else {
+            this.value = d;
+        }
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,109 @@
+"""Testes do serviço de servidores (PostgreSQL)."""
+
+import pytest
+
+from app.services.excel_service import ExcelService
+from app.services.servidor_service import ServidorService, get_servidor_service
+
+
+@pytest.fixture
+def servidor_service(clean_db, tmp_dirs):
+    return ServidorService(tmp_dirs)
+
+
+def test_get_all_servidores():
+    servidores = get_servidor_service().get_all()
+    assert len(servidores) > 0
+    assert servidores[0].nome
+    assert servidores[0].id_servidor
+    assert servidores[0].id_servidor.startswith("SERV-")
+
+
+def test_todos_servidores_tem_id():
+    for srv in get_servidor_service().get_all(apenas_ativos=False):
+        assert srv.id_servidor, f"Servidor sem ID: {srv.nome}"
+
+
+def test_get_by_id():
+    svc = get_servidor_service()
+    servidores = svc.get_all()
+    if servidores[0].id_servidor:
+        found = svc.get_by_id(servidores[0].id_servidor)
+        assert found is not None
+        assert found.id_servidor == servidores[0].id_servidor
+
+
+def test_search_by_nome():
+    svc = get_servidor_service()
+    servidores = svc.get_all()
+    results = svc.search(termo=servidores[0].nome[:5])
+    assert len(results) >= 1
+
+
+def test_get_next_id():
+    next_id = get_servidor_service().get_next_id()
+    assert next_id.startswith("SERV-")
+
+
+def test_get_listas():
+    listas = get_servidor_service().get_listas()
+    assert "perfil" in listas
+    assert len(listas["perfil"]) >= 1
+
+
+def test_crud_servidor(servidor_service):
+    data = {
+        "nome": "TESTE AUTOMATIZADO",
+        "perfil": "Servidor",
+        "sexo": "Masculino",
+        "cargo_funcao": "AGENTE DE SERV. ESCOLARES",
+    }
+    srv = servidor_service.create(data)
+    assert srv.id_servidor
+    assert srv.nome == "TESTE AUTOMATIZADO"
+
+    updated = servidor_service.update(srv.id_servidor, {"observacoes": "ok"})
+    assert updated.observacoes == "ok"
+
+    servidor_service.delete_logical(srv.id_servidor)
+    inativo = servidor_service.get_by_id(srv.id_servidor)
+    assert inativo is not None
+    assert inativo.ativo is False
+
+
+def test_salvar_segundo_contato_emergencia(servidor_service):
+    srv = servidor_service.create({
+        "nome": "TESTE CONTATO DOIS",
+        "perfil": "Servidor",
+        "contato": "PRIMEIRO",
+        "parentesco": "Pai",
+        "telefone": "19911111111",
+        "contato2": "SEGUNDO CONTATO",
+        "parentesco2": "Mãe",
+        "telefone2": "19922222222",
+    })
+    assert srv.contato == "PRIMEIRO"
+    assert srv.contato2 == "SEGUNDO CONTATO"
+    assert srv.parentesco2 == "Mãe"
+    assert srv.telefone2 is not None
+
+    updated = servidor_service.update(srv.id_servidor, {
+        "contato2": "SEGUNDO ATUALIZADO",
+        "parentesco2": "Cônjuge",
+        "telefone2": "(19) 98888-7777",
+    })
+    assert updated.contato2 == "SEGUNDO ATUALIZADO"
+    assert updated.parentesco2 == "Cônjuge"
+    assert updated.telefone2 == "(19) 98888-7777"
+    assert updated.contato == "PRIMEIRO"
+
+    reloaded = servidor_service.get_by_id(srv.id_servidor)
+    assert reloaded is not None
+    assert reloaded.contato2 == "SEGUNDO ATUALIZADO"
+    assert reloaded.telefone2 == "(19) 98888-7777"
+
+
+def test_importar_do_excel(servidor_service):
+    excel = ExcelService()
+    total = servidor_service.importar_do_excel(excel)
+    assert total > 0

@@ -1,0 +1,105 @@
+================================================================================
+  SERVIÇO DO WINDOWS — Cadastro de Servidores
+  Uso opcional no computador SERVIDOR da escola
+================================================================================
+
+IMPORTANTE
+  • No seu computador pessoal, continue usando o iniciar.bat normalmente.
+  • Este serviço é OPCIONAL e só deve ser instalado no PC que ficará
+    ligado na escola para os outros acessarem pela rede.
+  • Instalar o serviço NÃO impede o uso pelo iniciar.bat (mas não rode
+    os dois ao mesmo tempo na mesma porta).
+
+
+--------------------------------------------------------------------------------
+  1. O QUE O SERVIÇO FAZ
+--------------------------------------------------------------------------------
+
+  • Sobe o sistema automaticamente quando o Windows inicia
+  • Roda em segundo plano (sem janela preta)
+  • Anuncia-se na rede (descoberta automática — sem anotar IP)
+  • Não encerra por inatividade do navegador
+
+
+--------------------------------------------------------------------------------
+  2. INSTALAR (apenas no PC servidor da escola)
+--------------------------------------------------------------------------------
+
+  1. Execute o sistema UMA VEZ com iniciar.bat (cria o venv).
+  2. Clique com o botão direito em:
+       servico\instalar_servico.bat
+  3. Escolha "Executar como administrador".
+  4. Nos outros PCs, use o atalho de acesso automático (seção 3).
+
+
+--------------------------------------------------------------------------------
+  3. ACESSO AUTOMÁTICO NOS OUTROS COMPUTADORES (SEM ANOTAR IP)
+--------------------------------------------------------------------------------
+
+  1. No PC servidor, deixe o sistema rodando (serviço ou iniciar.bat).
+  2. Libere o firewall (já feito no instalar_servico.bat; se usar só
+     iniciar.bat, execute liberar_firewall_rede.bat como Admin).
+  3. Copie para a Área de Trabalho dos outros PCs:
+       Acessar Cadastro de Servidores.bat
+       Acessar Cadastro de Servidores.ps1
+     (os dois arquivos devem ficar na mesma pasta)
+     Ou o .vbs + o .ps1 na mesma pasta.
+
+  4. Ao clicar, o atalho descobre o servidor na rede e abre o navegador.
+     Não é necessário instalar Python nem o sistema nesses PCs.
+
+
+--------------------------------------------------------------------------------
+  4. ARQUIVOS DESTA PASTA
+--------------------------------------------------------------------------------
+
+  instalar_servico.bat        → Instala, libera firewall e inicia (Admin)
+  remover_servico.bat         → Remove o serviço (Admin)
+  status_servico.bat          → Mostra se está rodando e o IP da rede
+  iniciar_servico.bat         → Inicia o serviço (Admin)
+  parar_servico.bat           → Para o serviço (Admin)
+  liberar_firewall_rede.bat   → Só libera TCP/UDP (sem instalar serviço)
+
+
+--------------------------------------------------------------------------------
+  5. FIREWALL E REDE
+--------------------------------------------------------------------------------
+
+  O instalador cria as regras:
+    "Cadastro de Servidores"           — TCP (porta do .env, padrão 8001)
+    "Cadastro de Servidores Discovery" — UDP 38477 (descoberta automática)
+
+  Requisitos:
+  • Todos os PCs na mesma rede Wi-Fi/cabo da escola
+  • PC servidor ligado
+  • Sistema/serviço em execução
+  • NÃO use iniciar.bat + serviço ao mesmo tempo na porta 8001
+  • Após atualizar o sistema: Reiniciar Cadastro.bat OU parar/iniciar serviço
+
+
+--------------------------------------------------------------------------------
+  6. REMOVER
+--------------------------------------------------------------------------------
+
+  Execute como Administrador: remover_servico.bat
+  Depois disso, o PC volta a usar só o iniciar.bat, se desejar.
+
+
+--------------------------------------------------------------------------------
+  7. PROBLEMAS COMUNS
+--------------------------------------------------------------------------------
+
+  "Execute como administrador"
+    → Botão direito no .bat → Executar como administrador
+
+  Outros PCs não encontram o servidor
+    → Confirme que o serviço/iniciar.bat está rodando
+    → Execute liberar_firewall_rede.bat no servidor
+    → Verifique se estão na mesma rede
+    → Teste status_servico.bat
+
+  Porta em uso
+    → Pare o iniciar.bat se estiver aberto, ou altere PORT no .env
+      e reinstale o serviço
+
+================================================================================

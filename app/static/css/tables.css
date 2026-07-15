@@ -1,0 +1,402 @@
+/* Tabelas */
+.table {
+    --bs-table-bg: var(--fluent-card);
+    --bs-table-color: var(--fluent-text);
+    --bs-table-border-color: var(--fluent-border);
+    --bs-table-hover-bg: var(--table-row-hover);
+}
+.table thead th {
+    background: var(--table-header-bg) !important;
+    color: var(--fluent-text) !important;
+    font-weight: 600;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom-width: 2px;
+    white-space: nowrap;
+}
+
+/* DataTables */
+.dataTables_wrapper .dataTables_filter input {
+    border-radius: 4px;
+    border: 1px solid var(--fluent-border);
+    padding: 0.375rem 0.75rem;
+}
+
+/* Responsive */
+html { font-size: clamp(14px, 0.85vw + 12px, 16px); }
+
+.page-content { flex: 1; padding: clamp(0.75rem, 2vw, 1.5rem); }
+
+.table-responsive {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-gutter: stable;
+    padding-bottom: 14px; /* espaço da barra horizontal — não cobre a última linha */
+    margin-bottom: 0.15rem;
+}
+
+/* DataTables dentro de table-responsive: só a grade rola; info/paginação ficam livres */
+.table-responsive:has(> .dataTables_wrapper) {
+    overflow: visible;
+    padding-bottom: 0;
+}
+.dataTables_wrapper {
+    width: 100%;
+}
+/* Container da grade (2º row do DT Bootstrap 5) */
+.dataTables_wrapper .dataTables_scroll,
+.dataTables_wrapper > .row.dt-table-scroll,
+.dataTables_wrapper > .row:nth-child(2) {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-gutter: stable;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 14px; /* barra horizontal abaixo do conteúdo */
+    margin-left: 0;
+    margin-right: 0;
+}
+.dataTables_wrapper table.datatable,
+.dataTables_wrapper table.dataTable {
+    margin-bottom: 0 !important;
+    border-bottom: 0 !important;
+}
+.dataTables_wrapper .dataTables_info,
+.dataTables_wrapper .dataTables_paginate {
+    padding-top: 0.5rem !important;
+    margin-top: 0;
+}
+.dataTables_wrapper .row:last-child {
+    align-items: center;
+    margin-top: 0;
+    margin-left: 0;
+    margin-right: 0;
+    border-top: 1px solid var(--fluent-border);
+    padding-top: 0.5rem;
+}
+.tabela-modulo-scroll {
+    max-height: calc(100vh - 280px);
+    overflow: auto;
+    scrollbar-gutter: stable;
+    padding-bottom: 14px;
+    padding-right: 4px;
+}
+
+/* Barras de rolagem previsíveis (evita overlay sobre o texto no Windows) */
+.table-responsive,
+.tabela-modulo-scroll,
+.dataTables_wrapper > .row:nth-child(2),
+.dataTables_wrapper > .row.dt-table-scroll,
+.dataTables_wrapper .dataTables_scroll {
+    scrollbar-width: thin;
+}
+.table-responsive::-webkit-scrollbar,
+.tabela-modulo-scroll::-webkit-scrollbar,
+.dataTables_wrapper > .row:nth-child(2)::-webkit-scrollbar,
+.dataTables_wrapper > .row.dt-table-scroll::-webkit-scrollbar,
+.dataTables_wrapper .dataTables_scroll::-webkit-scrollbar {
+    height: 10px;
+    width: 10px;
+}
+.table-responsive::-webkit-scrollbar-thumb,
+.tabela-modulo-scroll::-webkit-scrollbar-thumb,
+.dataTables_wrapper > .row:nth-child(2)::-webkit-scrollbar-thumb,
+.dataTables_wrapper > .row.dt-table-scroll::-webkit-scrollbar-thumb,
+.dataTables_wrapper .dataTables_scroll::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--fluent-text-secondary) 45%, transparent);
+    border-radius: 8px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+.table-responsive::-webkit-scrollbar-track,
+.tabela-modulo-scroll::-webkit-scrollbar-track,
+.dataTables_wrapper > .row:nth-child(2)::-webkit-scrollbar-track,
+.dataTables_wrapper > .row.dt-table-scroll::-webkit-scrollbar-track,
+.dataTables_wrapper .dataTables_scroll::-webkit-scrollbar-track {
+    background: color-mix(in srgb, var(--fluent-border) 55%, transparent);
+    border-radius: 8px;
+}
+
+.table { font-size: clamp(0.78rem, 0.5vw + 0.65rem, 0.9rem); }
+
+.card-body.table-responsive { padding: 0; }
+
+@media (min-width: 1400px) {
+    .page-content { padding: 1.5rem 2rem; }
+}
+
+@media (max-width: 991px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .main-content { margin-left: 0; }
+    .topbar-search { max-width: 100%; }
+    .page-header h1 { font-size: 1.25rem; }
+    .kpi-value { font-size: 1.4rem; }
+}
+
+@media (max-width: 576px) {
+    .page-content { padding: 0.75rem; }
+    .card-header { padding: 0.65rem 0.85rem; font-size: 0.9rem; }
+}
+
+/* Matriz — nomes em linha única; vários professores empilhados na célula */
+.celula-turma,
+.celula-professores { vertical-align: top; line-height: 1.35; }
+.celula-turma { white-space: nowrap; font-weight: 600; }
+.prof-nome-linha { white-space: nowrap; }
+.celula-professores .prof-nome-linha {
+    display: block;
+    white-space: nowrap;
+}
+.celula-professores .prof-nome-linha + .prof-nome-linha {
+    margin-top: 0.2rem;
+}
+
+.report-card .card-body h5 {
+    color: var(--edu-accent);
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+/* Tabelas de módulos — Livro Ponto, Gerencial */
+.tabela-modulo-card .card-body { padding: 0.75rem 1rem 1rem; }
+
+.tabela-dados { margin-bottom: 0; }
+.tabela-dados thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--table-header-bg) !important;
+}
+
+.tabela-dados .td-nome,
+.tabela-dados .td-cargo_funcao {
+    white-space: nowrap;
+    min-width: 11rem;
+}
+.tabela-dados .td-cpf,
+.tabela-dados .td-rg,
+.tabela-dados .td-celular,
+.tabela-dados .td-telefone {
+    white-space: nowrap;
+}
+.tabela-gerencial td {
+    white-space: nowrap;
+}
+.tabela-gerencial .td-email_pessoal,
+.tabela-gerencial .td-email_microsoft {
+    max-width: 18rem;
+}
+.tabela-dados .td-email_pessoal,
+.tabela-dados .td-email_microsoft {
+    min-width: 10rem;
+    word-break: break-word;
+}
+.tabela-dados .td-escola_sede {
+    min-width: 9rem;
+    max-width: 14rem;
+}
+.tabela-dados .td-vazio {
+    color: var(--fluent-text-secondary);
+    text-align: center;
+}
+
+.tabela-livro-ponto .td-cat,
+.tabela-livro-ponto .td-jornada,
+.tabela-livro-ponto .td-carga_horaria,
+.tabela-livro-ponto .td-carga_suplementar,
+.tabela-livro-ponto .td-noturno,
+.tabela-livro-ponto .td-turma,
+.tabela-livro-ponto .td-turno {
+    text-align: center;
+    white-space: nowrap;
+}
+.tabela-livro-ponto .td-nome,
+.tabela-livro-ponto .th-nome {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--table-sticky-bg) !important;
+    box-shadow: 2px 0 4px rgba(0,0,0, 0.06);
+}
+.tabela-livro-ponto thead .th-nome { z-index: 3; }
+
+/* Matriz pedagógica — cabeçalhos longos sem quebrar o layout */
+.datatable-matriz thead th {
+    white-space: nowrap;
+    vertical-align: bottom;
+}
+.datatable-matriz td {
+    vertical-align: top;
+}
+
+.search-toolbar .input-group { max-width: 520px; }
+
+/* Consulta / módulos — uma linha por célula; rolagem horizontal se precisar */
+.table-consulta-nowrap th,
+.table-consulta-nowrap td {
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+/* Coluna de ações — botões padronizados */
+.td-acoes,
+td.acoes-usuario,
+.table td.acoes-cell {
+    width: 1%;
+    white-space: nowrap;
+    vertical-align: middle !important;
+}
+.acoes-inline,
+.td-acoes .acoes-inline,
+.acoes-usuario,
+.table td .acoes-inline {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+}
+.acoes-inline > form,
+.acoes-usuario > form,
+.td-acoes form.d-inline,
+.table td form.d-inline {
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+    vertical-align: middle;
+}
+
+/* Botão base 32×32 (apenas ícone) — mesmo tamanho em todas as tabelas */
+.btn-table {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    min-width: 2rem;
+    min-height: 2rem;
+    padding: 0 !important;
+    margin: 0;
+    border-radius: 6px;
+    border: 1.5px solid transparent;
+    font-size: 0.9rem;
+    line-height: 1;
+    text-decoration: none !important;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.12s;
+    flex-shrink: 0;
+    font-family: inherit;
+}
+.btn-table i {
+    font-size: 0.95rem;
+    line-height: 1;
+    margin: 0;
+}
+.btn-table:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+.btn-table:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.btn-table-ver {
+    color: var(--fluent-blue) !important;
+    background: color-mix(in srgb, var(--fluent-blue) 10%, var(--fluent-card));
+    border-color: color-mix(in srgb, var(--fluent-blue) 35%, var(--fluent-border));
+}
+.btn-table-ver:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--fluent-blue) 18%, var(--fluent-card));
+    border-color: var(--fluent-blue);
+    color: var(--fluent-blue) !important;
+}
+
+.btn-table-editar {
+    color: var(--fluent-text) !important;
+    background: var(--fluent-bg);
+    border-color: var(--fluent-border);
+}
+.btn-table-editar:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--fluent-blue) 40%, var(--fluent-border));
+    color: var(--fluent-blue) !important;
+    background: color-mix(in srgb, var(--fluent-blue) 8%, var(--fluent-card));
+}
+
+.btn-table-buscar {
+    color: var(--fluent-text-secondary) !important;
+    background: var(--fluent-bg);
+    border-color: var(--fluent-border);
+}
+.btn-table-buscar:hover:not(:disabled) {
+    color: var(--fluent-blue) !important;
+    border-color: color-mix(in srgb, var(--fluent-blue) 40%, var(--fluent-border));
+}
+
+.btn-table-pdf {
+    color: #fff !important;
+    background: linear-gradient(135deg, #DC2626 0%, var(--pdf-red) 100%);
+    border-color: transparent;
+    box-shadow: 0 1px 3px rgba(185, 28, 28, 0.25);
+}
+.btn-table-pdf:hover:not(:disabled) {
+    background: linear-gradient(135deg, var(--pdf-red) 0%, var(--pdf-red-hover) 100%);
+    color: #fff !important;
+    box-shadow: 0 2px 8px rgba(185, 28, 28, 0.35);
+}
+
+.btn-table-excluir {
+    color: #fff !important;
+    background: linear-gradient(135deg, #EF4444 0%, var(--excluir-red) 100%);
+    border-color: transparent;
+    box-shadow: 0 1px 3px rgba(185, 28, 28, 0.22);
+}
+.btn-table-excluir:hover:not(:disabled) {
+    background: linear-gradient(135deg, var(--excluir-red) 0%, var(--excluir-red-hover) 100%);
+    color: #fff !important;
+    box-shadow: 0 2px 8px rgba(127, 29, 29, 0.35);
+}
+
+.btn-table-baixar {
+    color: #fff !important;
+    background: linear-gradient(135deg, #64748B 0%, var(--importar-slate) 100%);
+    border-color: transparent;
+}
+.btn-table-baixar:hover:not(:disabled) {
+    background: linear-gradient(135deg, var(--importar-slate) 0%, var(--importar-slate-hover) 100%);
+    color: #fff !important;
+}
+
+.btn-table-excel {
+    color: #fff !important;
+    background: linear-gradient(135deg, #22C55E 0%, var(--excel-green) 100%);
+    border-color: transparent;
+}
+.btn-table-excel:hover:not(:disabled) {
+    background: linear-gradient(135deg, var(--excel-green) 0%, var(--excel-green-hover) 100%);
+    color: #fff !important;
+}
+
+.btn-table-confirmar {
+    color: #fff !important;
+    background: linear-gradient(135deg, #22C55E 0%, #15803D 100%);
+    border-color: transparent;
+    box-shadow: 0 1px 3px rgba(21, 128, 61, 0.25);
+}
+.btn-table-confirmar:hover:not(:disabled) {
+    background: linear-gradient(135deg, #15803D 0%, #166534 100%);
+    color: #fff !important;
+    box-shadow: 0 2px 8px rgba(21, 128, 61, 0.35);
+}
+
+[data-bs-theme="dark"] .btn-table-ver {
+    background: color-mix(in srgb, var(--fluent-blue) 16%, var(--fluent-card));
+}
+[data-bs-theme="dark"] .btn-table-editar,
+[data-bs-theme="dark"] .btn-table-buscar {
+    background: var(--fluent-card);
+}
+

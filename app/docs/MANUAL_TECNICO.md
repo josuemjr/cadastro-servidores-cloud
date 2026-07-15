@@ -1,0 +1,132 @@
+# Manual Técnico — Cadastro de Servidores
+
+## Arquitetura
+
+Sistema web corporativo baseado em **Clean Architecture** com as camadas:
+
+```
+Apresentação (Templates/Routers)
+        ↓
+    Schemas (Pydantic)
+        ↓
+    Services (Regras de Negócio)
+        ↓
+    Persistência JSON (data/*.json)
+        ↓
+    Backup Excel opcional (exportação)
+```
+
+## Estrutura de Pastas
+
+```
+cadastro-servidores/
+├── app/
+│   ├── main.py              # FastAPI app
+│   ├── core/                # Config, segurança, constantes
+│   ├── schemas/             # Validação Pydantic
+│   ├── models/              # Entidades de domínio
+│   ├── routers/             # Rotas HTTP
+│   ├── services/            # Lógica de negócio
+│   ├── templates/           # Jinja2 HTML
+│   ├── static/              # CSS, JS, imagens
+│   ├── excel/               # Modelo Excel opcional (só para export formatado)
+│   ├── backups/             # Backups JSON e Excel
+│   ├── logs/                # Logs estruturados
+│   ├── data/                # Fonte da verdade (servidores, listas, usuários, auditoria)
+│   └── tests/               # Testes pytest
+├── docs/                    # Documentação
+├── requirements.txt
+├── .env
+└── run.py
+```
+
+## Fluxo de Dados
+
+1. **Leitura/escrita do cadastro**: `ServidorService` em `data/servidores.json`
+2. **Backup JSON**: automático a cada inclusão/alteração/exclusão (`backups/dados_*`)
+3. **Backup Excel**: automático com throttle (~1 h) e manual em `/backup/`; gerado a partir do JSON (modelo `.xlsx` opcional)
+4. **Exclusão lógica**: campo `ativo` em cada registro JSON
+5. **Auditoria**: JSON append-only em `data/auditoria.json`
+6. **Restauração de emergência**: importação Excel em Configurações (substitui o JSON)
+
+## Mapeamento Excel (exportação)
+
+| Linha | Conteúdo |
+|-------|----------|
+| 2 | Seções (DADOS PESSOAIS, FUNCIONAIS, etc.) |
+| 3 | Cabeçalhos das colunas |
+| 4+ | Dados dos servidores |
+
+Colunas B (2) em diante — ver `app/core/constants.py` (`COL`)
+
+## Rotas Principais
+
+| Rota | Descrição |
+|------|-----------|
+| `/auth/login` | Autenticação |
+| `/dashboard/` | KPIs e gráficos |
+| `/cadastro/` | CRUD servidores |
+| `/aniversariantes/` | Aniversariantes |
+| `/livro-ponto/` | Livro ponto |
+| `/relatorios/` | Relatórios diversos (inclui Atribuição Docente) |
+| `/gerencial/` | Dados gerenciais |
+| `/pedagogico/` | Matriz pedagógica |
+| `/pendencias/` | Validação de dados |
+| `/auditoria/` | Log de operações |
+| `/usuarios/` | Gestão de usuários |
+| `/backup/` | Backups JSON e Excel |
+
+## APIs JSON
+
+- `GET /dashboard/api/data` — Dados do dashboard
+
+## Serviços
+
+| Serviço | Responsabilidade |
+|---------|------------------|
+| `ServidorService` | CRUD do cadastro em JSON (escrita atômica) |
+| `ProtocoloSeiService` | CRUD Protocolo SEI em JSON + backup Excel |
+| `ProntuarioFuncionalService` | CRUD recebimento/envio de prontuários em JSON |
+| `VantagensFuncionaisService` | ATS, LP e parâmetros (módulo isolado) |
+| `BancoHorasService` | Banco de horas (módulo isolado; saldo em minutos) |
+| `ExcelExportService` | Exportação JSON → Excel (backup) |
+| `ExcelService` | Leitura de planilha (restauração/importação; escrita direta desativada) |
+| `BackupService` | Backups JSON/Excel com retenção 90 dias |
+| `AuditoriaService` | Eventos append-only em `auditoria.ndjson` |
+| `DashboardService` | KPIs e gráficos |
+| `PDFService` | Geração ReportLab (`app/services/pdf/`) |
+| `ValidacaoService` | Pendências |
+| `RelatorioService` | Dados para relatórios |
+| `UsuarioService` | Autenticação e usuários |
+
+Persistência: `app/core/json_io.py` (`atomic_json_write` + file lock).
+
+### Escola estável (produção)
+
+- Porta fixa **8001** (`PORT` no `.env`). Sem fallback para 8002+.
+- `DEBUG=false`. Reload do uvicorn **nunca** ligado via DEBUG — só com `CADASTRO_RELOAD=1`.
+- Atalho Matrículas: `MATRICULAS_URL=http://127.0.0.1:8000/login`
+- Após deploy/atualização: `Reiniciar Cadastro.bat` (mata a porta 8001 e sobe de novo)
+- Diagnóstico: `Diagnostico Sistemas.bat`
+
+### Remoção do Banco de Horas
+
+Módulo isolado: dados em `banco_horas.json`. Para remover sem afetar o cadastro:
+
+1. Tirar `banco_horas` de `app/main.py` (`import` + `include_router`)
+2. Remover o link do menu em `app/templates/base.html`
+3. Remover `"banco_horas.json"` de `BackupService.ARQUIVOS_DADOS`
+4. Apagar `app/routers/banco_horas.py`, `app/services/banco_horas_*.py`, `app/schemas/banco_horas.py`, `app/templates/banco_horas/`, `app/tests/test_banco_horas.py` e (opcional) o JSON de dados
+
+## Segurança
+
+- Senhas bcrypt
+- Sessão assinada (itsdangerous); cookie `Secure` em HTTPS ou `COOKIE_SECURE=true`
+- CSRF no formulário de login
+- Menu e rotas filtrados por permissão (`user_perms` / `require_permission`)
+- CDN com Subresource Integrity (SRI)
+- Logs de segurança separados
+
+## Concorrência
+
+Uso típico em estação única escolar. O Excel não é mais arquivo “vivo” do cadastro — falhas de exportação não bloqueiam o CRUD.

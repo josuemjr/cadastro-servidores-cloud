@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, tabela_modulo, modulo_card %}
+{% block title %}Gerencial - {{ app_name }}{% endblock %}
+{% block content %}
+{% call page_header('bi-briefcase', 'Relatório Gerencial', 'Contatos e dados administrativos dos servidores') %}
+    <a href="/gerencial/pdf?aba={{ aba }}{% if q %}&q={{ q | urlencode }}{% endif %}" class="btn-pdf" target="_blank"><i class="bi bi-file-pdf"></i> Exportar PDF</a>
+{% endcall %}
+
+<div class="filter-toolbar gerencial-toolbar mb-3">
+    <div class="gerencial-toolbar-exibir" aria-label="Seções do relatório gerencial">
+        <span class="filter-toolbar-label">Exibir</span>
+        <a href="/gerencial/?aba=contato{% if q %}&q={{ q | urlencode }}{% endif %}" class="filter-chip {% if aba == 'contato' %}active{% endif %}">Contato geral</a>
+        <a href="/gerencial/?aba=por_servidor{% if q %}&q={{ q | urlencode }}{% endif %}" class="filter-chip {% if aba == 'por_servidor' %}active{% endif %}">Por Servidor (funcionários)</a>
+        <a href="/gerencial/?aba=por_turma{% if q %}&q={{ q | urlencode }}{% endif %}" class="filter-chip {% if aba == 'por_turma' %}active{% endif %}">Por Turma e Professor</a>
+    </div>
+    <form class="gerencial-toolbar-busca search-toolbar-form" method="get" action="/gerencial/">
+        <span class="filter-toolbar-label"><i class="bi bi-search"></i> Buscar</span>
+        <input type="hidden" name="aba" value="{{ aba }}">
+        <input name="q" class="form-control search-toolbar-input" placeholder="Pesquisar por nome{% if aba == 'por_turma' %} ou turma{% endif %}..." value="{{ q }}">
+        {% if q %}
+        <a href="/gerencial/?aba={{ aba }}" class="btn btn-outline-secondary btn-sm" title="Limpar"><i class="bi bi-x-lg"></i></a>
+        {% endif %}
+        <button type="submit" class="btn btn-primary btn-sm">Buscar</button>
+    </form>
+</div>
+
+{% call modulo_card() %}
+{% if aba == 'por_turma' %}
+<div class="table-responsive">
+    <table class="table table-hover datatable tabela-modulo">
+        <thead>
+            <tr>
+                <th class="celula-turma">Turma</th>
+                <th>Disciplina</th>
+                <th>Nome</th>
+                <th>E-mail Microsoft</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for grupo in grupos_turma %}
+            <tr>
+                <td class="celula-turma">{{ grupo.turma }}</td>
+                <td class="celula-professores">
+                    {% for p in grupo.professores %}
+                    <span class="prof-nome-linha">{{ p.disciplinas_texto | fmt_texto }}</span>
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endfor %}
+                </td>
+                <td class="celula-professores">
+                    {% for p in grupo.professores %}
+                    <span class="prof-nome-linha">{{ p.nome }}</span>
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endfor %}
+                </td>
+                <td class="celula-professores">
+                    {% for p in grupo.professores %}
+                    <span class="prof-nome-linha">{{ p.email_microsoft | fmt_texto }}</span>
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endfor %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-muted text-center">Nenhuma turma encontrada</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+{{ tabela_modulo(dados, colunas) }}
+{% endif %}
+{% endcall %}
+{% endblock %}

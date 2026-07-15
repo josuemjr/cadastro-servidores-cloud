@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% from "macros.html" import page_header, modulo_card, flash_messages %}
+
+{% block title %}{% if modo == 'incluir' %}Incluir Usuário{% else %}Alterar Usuário{% endif %} - {{ app_name }}{% endblock %}
+
+{% block content %}
+
+{% call page_header('bi-' ~ ('person-plus' if modo == 'incluir' else 'pencil'),
+
+    ('Incluir Usuário' if modo == 'incluir' else 'Alterar Usuário'),
+
+    ('Preencha os dados para criar um novo acesso ao sistema.' if modo == 'incluir' else 'Editando: ' ~ alvo.username)) %}{% endcall %}
+
+
+
+{{ flash_messages(erro=erro) }}
+
+
+
+<div class="row justify-content-center">
+
+    <div class="col-lg-6">
+
+        {% call modulo_card() %}
+
+        <h5 class="card-section-title">{% if modo == 'incluir' %}Dados do novo usuário{% else %}Dados do usuário{% endif %}</h5>
+
+        <form method="post" action="{% if modo == 'incluir' %}/usuarios/criar{% else %}/usuarios/{{ alvo.username }}/alterar{% endif %}">
+
+            {% if modo == 'incluir' %}
+
+            <div class="mb-3">
+
+                <label class="form-label">Usuário (login)</label>
+
+                <input name="username" class="form-control" placeholder="mínimo 3 caracteres" required minlength="3" autofocus>
+
+                <div class="form-text">Identificador único para acesso ao sistema.</div>
+
+            </div>
+
+            {% endif %}
+
+
+
+            <div class="mb-3">
+
+                <label class="form-label">Nome completo</label>
+
+                <input name="nome" class="form-control" value="{{ alvo.nome if alvo else '' }}" required minlength="2" {% if modo != 'incluir' %}autofocus{% endif %}>
+
+            </div>
+
+
+
+            <div class="mb-3">
+
+                <label class="form-label">Perfil de acesso</label>
+
+                <select name="perfil" class="form-select" required>
+
+                    {% for p in perfis %}
+
+                    <option value="{{ p.value }}" {% if alvo and alvo.perfil == p %}selected{% endif %}>
+
+                        {{ perfil_labels[p] }}
+
+                    </option>
+
+                    {% endfor %}
+
+                </select>
+
+                <div class="form-text">
+
+                    <strong>Administrador</strong> — acesso total;
+
+                    <strong>Gestão</strong> — consulta, inclusão e alteração;
+
+                    <strong>Consulta</strong> — somente leitura e relatórios.
+
+                </div>
+
+            </div>
+
+
+
+            {% if modo == 'alterar' %}
+
+            <div class="mb-3">
+
+                <label class="form-label">Status</label>
+
+                <select name="ativo" class="form-select">
+
+                    <option value="1" {% if alvo.ativo %}selected{% endif %}>Ativo</option>
+
+                    <option value="0" {% if not alvo.ativo %}selected{% endif %}>Inativo</option>
+
+                </select>
+
+            </div>
+
+            {% endif %}
+
+
+
+            <div class="mb-3">
+
+                <label class="form-label">Senha{% if modo == 'alterar' %} <span class="text-muted">(deixe em branco para manter)</span>{% endif %}</label>
+
+                <input type="password" name="password" class="form-control"
+
+                       placeholder="{% if modo == 'incluir' %}mínimo 6 caracteres{% else %}Nova senha (opcional){% endif %}"
+
+                       {% if modo == 'incluir' %}required minlength="6"{% else %}minlength="6"{% endif %}>
+
+            </div>
+
+
+
+            <div class="d-flex gap-2 flex-wrap">
+
+                <button type="submit" class="btn btn-primary">
+
+                    <i class="bi bi-check-lg"></i> {% if modo == 'incluir' %}Criar Usuário{% else %}Salvar Alterações{% endif %}
+
+                </button>
+
+                <a href="/usuarios/" class="btn btn-outline-secondary">Cancelar</a>
+
+                {% if modo == 'alterar' %}
+
+                <a href="/usuarios/{{ alvo.username }}" class="btn btn-outline-primary ms-auto">
+
+                    <i class="bi bi-eye"></i> Ver dados
+
+                </a>
+
+                {% endif %}
+
+            </div>
+
+        </form>
+
+        {% endcall %}
+
+    </div>
+
+</div>
+
+{% endblock %}
+

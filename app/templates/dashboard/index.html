@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - {{ app_name }}{% endblock %}
+{% block content %}
+<div class="page-header dashboard-header">
+    <div>
+        <h1><i class="bi bi-speedometer2"></i> Dashboard</h1>
+        <p class="text-muted mb-0">Panorama institucional dos servidores escolares</p>
+    </div>
+</div>
+
+<section class="dashboard-section">
+    <h2 class="dashboard-section-title"><i class="bi bi-lightning-charge"></i> Atalhos</h2>
+    <div class="dashboard-map kpi-grid">
+        <a href="/cadastro/" class="dashboard-map-card kpi-card kpi-primary">
+            <div class="kpi-icon"><i class="bi bi-people"></i></div>
+            <div class="kpi-value">{{ dashboard.kpis.total_servidores }}</div>
+            <div class="kpi-label">Cadastro</div>
+        </a>
+        <a href="/pendencias/" class="dashboard-map-card kpi-card kpi-warning">
+            <div class="kpi-icon"><i class="bi bi-exclamation-triangle"></i></div>
+            <div class="kpi-value">{{ pendencias_total | default(0) }}</div>
+            <div class="kpi-label">Pendências</div>
+        </a>
+        <a href="/aniversariantes/" class="dashboard-map-card kpi-card kpi-info">
+            <div class="kpi-icon"><i class="bi bi-gift"></i></div>
+            <div class="kpi-value">{{ dashboard.kpis.total_aniversariantes_mes }}</div>
+            <div class="kpi-label">Aniversariantes</div>
+        </a>
+        <a href="/prontuario-funcional/" class="dashboard-map-card kpi-card kpi-success">
+            <div class="kpi-icon"><i class="bi bi-folder2-open"></i></div>
+            <div class="kpi-value">→</div>
+            <div class="kpi-label">Prontuário</div>
+        </a>
+        <a href="/vantagens-funcionais/" class="dashboard-map-card kpi-card kpi-teal">
+            <div class="kpi-icon"><i class="bi bi-award"></i></div>
+            <div class="kpi-value">→</div>
+            <div class="kpi-label">Vantagens</div>
+        </a>
+    </div>
+</section>
+
+<section class="dashboard-section mt-4">
+    <h2 class="dashboard-section-title"><i class="bi bi-grid-3x3-gap"></i> Indicadores principais</h2>
+    <div class="kpi-grid dashboard-kpi-grid">
+        {% set kpis = [
+            ('Total de Servidores', dashboard.kpis.total_servidores, 'bi-people', 'primary'),
+            ('Funcionários', dashboard.kpis.total_funcionarios, 'bi-person-badge', 'info'),
+            ('Docentes', dashboard.kpis.total_docentes, 'bi-person-workspace', 'success'),
+            ('Masculino', dashboard.kpis.total_masculino, 'bi-gender-male', 'blue'),
+            ('Feminino', dashboard.kpis.total_feminino, 'bi-gender-female', 'pink'),
+            ('Efetivos', dashboard.kpis.total_efetivos, 'bi-check-circle', 'success'),
+            ('Admitidos', dashboard.kpis.total_admitidos, 'bi-person-check', 'teal'),
+            ('Contratados', dashboard.kpis.total_contratados, 'bi-file-earmark-text', 'warning'),
+            ('Diretor', dashboard.kpis.total_diretores, 'bi-award', 'danger'),
+            ('Vice-Diretor', dashboard.kpis.total_vice_diretores, 'bi-award-fill', 'danger'),
+            ('Coord. Gestão Pedagógica', dashboard.kpis.total_coordenadores_cgp, 'bi-mortarboard', 'purple'),
+            ('Gerente', dashboard.kpis.total_gerentes, 'bi-briefcase', 'dark'),
+            ('AOEs', dashboard.kpis.total_aoe, 'bi-building', 'secondary'),
+            ('Aniversariantes no mês', dashboard.kpis.total_aniversariantes_mes, 'bi-gift', 'warning'),
+        ] %}
+        {% for label, value, icon, color in kpis %}
+        <div class="kpi-card kpi-{{ color }}">
+            <div class="kpi-icon"><i class="bi {{ icon }}"></i></div>
+            <div class="kpi-value">{{ value }}</div>
+            <div class="kpi-label">{{ label }}</div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="dashboard-section mt-4">
+    <h2 class="dashboard-section-title"><i class="bi bi-bar-chart-line"></i> Análises gráficas</h2>
+    <div class="dashboard-charts-grid">
+        <div class="card chart-card">
+            <div class="card-header"><i class="bi bi-pie-chart"></i> Quantidade por Sexo</div>
+            <div class="card-body chart-body"><canvas id="chartSexo"></canvas></div>
+        </div>
+        <div class="card chart-card">
+            <div class="card-header"><i class="bi bi-pie-chart-fill"></i> Quantidade por Categoria</div>
+            <div class="card-body chart-body"><canvas id="chartCategoria"></canvas></div>
+        </div>
+        <div class="card chart-card">
+            <div class="card-header"><i class="bi bi-bar-chart"></i> Por Raça/Cor</div>
+            <div class="card-body chart-body"><canvas id="chartRacaCor"></canvas></div>
+        </div>
+        <div class="card chart-card">
+            <div class="card-header"><i class="bi bi-bar-chart-fill"></i> Por Escolaridade</div>
+            <div class="card-body chart-body"><canvas id="chartEscolaridade"></canvas></div>
+        </div>
+        <div class="card chart-card">
+            <div class="card-header"><i class="bi bi-pie-chart"></i> Por Deficiência</div>
+            <div class="card-body chart-body"><canvas id="chartDeficiencia"></canvas></div>
+        </div>
+        <div class="card chart-card">
+            <div class="card-header"><i class="bi bi-bar-chart"></i> Por Turno</div>
+            <div class="card-body chart-body"><canvas id="chartTurno"></canvas></div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const dashboardData = {{ dashboard.model_dump_json() | safe }};
+
+const chartColors = [
+    '#0B6BCB', '#0F7B3A', '#C47F00', '#C42B2B', '#6B3FA0',
+    '#0A8A96', '#498205', '#C2186B', '#5C6BC0', '#CA5010',
+];
+
+const chartInstances = {};
+
+const valueLabelsPlugin = {
+    id: 'valueLabels',
+    afterDatasetsDraw(chart) {
+        const { ctx, data } = chart;
+        const dataset = data.datasets[0];
+        const meta = chart.getDatasetMeta(0);
+        const isDoughnut = chart.config.type === 'doughnut';
+        const theme = typeof getChartTheme === 'function' ? getChartTheme() : { barLabel: '#1B2430' };
+
+        meta.data.forEach((element, index) => {
+            const value = dataset.data[index];
+            if (!value) return;
+
+            ctx.save();
+            ctx.fillStyle = isDoughnut ? '#fff' : theme.barLabel;
+            ctx.font = 'bold 12px "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            if (isDoughnut) {
+                const pos = element.tooltipPosition();
+                ctx.fillText(value, pos.x, pos.y);
+            } else {
+                const bar = element;
+                ctx.fillText(value, bar.x, bar.y - 8);
+            }
+            ctx.restore();
+        });
+    },
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    Chart.register(valueLabelsPlugin);
+
+    function chartOptions(type) {
+        const theme = typeof getChartTheme === 'function' ? getChartTheme() : {
+            muted: '#5B6B7C', grid: '#D5DEE9', doughnutBorder: '#fff',
+        };
+        return {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true,
+                    position: 'bottom',
+                    labels: {
+                        color: theme.muted,
+                        boxWidth: 14,
+                        padding: 14,
+                        generateLabels(chart) {
+                            const ds = chart.data.datasets[0];
+                            return chart.data.labels.map((label, i) => ({
+                                text: `${label}: ${ds.data[i]}`,
+                                fillStyle: ds.backgroundColor[i],
+                                fontColor: theme.muted,
+                                hidden: false,
+                                index: i,
+                            }));
+                        },
+                    },
+                },
+                tooltip: {
+                    callbacks: {
+                        label(ctx) {
+                            return ` ${ctx.label}: ${ctx.parsed.y ?? ctx.parsed}`;
+                        },
+                    },
+                },
+            },
+            scales: type === 'bar' ? {
+                y: {
+                    beginAtZero: true,
+                    ticks: { precision: 0, color: theme.muted },
+                    grid: { color: theme.grid },
+                    border: { color: theme.grid },
+                },
+                x: {
+                    ticks: { maxRotation: 45, minRotation: 0, color: theme.muted },
+                    grid: { display: false },
+                    border: { color: theme.grid },
+                },
+            } : {},
+        };
+    }
+
+    function makeChart(id, data, type = 'bar') {
+        const ctx = document.getElementById(id);
+        if (!ctx || !data.length) return;
+
+        const theme = typeof getChartTheme === 'function' ? getChartTheme() : { doughnutBorder: '#fff' };
+        const bg = data.map((_, i) => chartColors[i % chartColors.length]);
+
+        if (chartInstances[id]) {
+            chartInstances[id].destroy();
+        }
+
+        chartInstances[id] = new Chart(ctx, {
+            type,
+            data: {
+                labels: data.map(d => d.label),
+                datasets: [{
+                    data: data.map(d => d.value),
+                    backgroundColor: bg,
+                    borderWidth: type === 'doughnut' ? 2 : 0,
+                    borderColor: theme.doughnutBorder,
+                    borderRadius: type === 'bar' ? 6 : 0,
+                }],
+            },
+            options: chartOptions(type),
+        });
+    }
+
+    function renderAllCharts() {
+        makeChart('chartSexo', dashboardData.por_sexo, 'doughnut');
+        makeChart('chartCategoria', dashboardData.por_categoria, 'doughnut');
+        makeChart('chartRacaCor', dashboardData.por_raca_cor, 'bar');
+        makeChart('chartEscolaridade', dashboardData.por_escolaridade, 'bar');
+        makeChart('chartDeficiencia', dashboardData.por_deficiencia, 'doughnut');
+        makeChart('chartTurno', dashboardData.por_turno, 'bar');
+    }
+
+    renderAllCharts();
+    window.addEventListener('themechange', renderAllCharts);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% from "macros.html" import page_header, modulo_card, breadcrumb %}
+
+{% block title %}Alteração - {{ app_name }}{% endblock %}
+
+{% block content %}
+
+{{ breadcrumb([
+    {'label': 'Cadastro', 'url': '/cadastro/'},
+    {'label': 'Alterar', 'url': ''},
+]) }}
+
+{% call page_header('bi-pencil', 'Alteração de Cadastro', 'Busque o servidor para editar') %}
+    <a href="/cadastro/" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Voltar ao Cadastro</a>
+{% endcall %}
+
+
+
+{% call modulo_card('mb-4') %}
+
+<form method="post" action="/cadastro/alterar/buscar" class="filter-toolbar cadastro-busca-toolbar mb-0">
+
+    <span class="filter-toolbar-label">Buscar por</span>
+
+    <select name="tipo" class="form-select" style="width: auto; min-width: 8rem;">
+
+        <option value="nome" {% if tipo=='nome' %}selected{% endif %}>Nome</option>
+
+        <option value="id" {% if tipo=='id' %}selected{% endif %}>ID Servidor</option>
+
+        <option value="cpf" {% if tipo=='cpf' %}selected{% endif %}>CPF</option>
+
+        <option value="rg" {% if tipo=='rg' %}selected{% endif %}>RG</option>
+
+    </select>
+
+    <input name="termo" class="form-control search-toolbar-input" value="{{ termo or '' }}" placeholder="Digite para buscar..." required>
+
+    <button type="submit" class="btn btn-primary btn-sm">Buscar</button>
+
+</form>
+
+{% endcall %}
+
+
+
+{% if results is defined %}
+
+{% call modulo_card() %}
+
+<table class="table table-hover datatable">
+
+    <thead><tr><th>ID</th><th>Nome</th><th>Cargo</th><th>Ação</th></tr></thead>
+
+    <tbody>
+
+        {% for s in results %}
+
+        <tr>
+
+            <td>{{ s.id_servidor }}</td><td>{{ s.nome }}</td><td>{{ s.cargo_funcao }}</td>
+
+            <td class="td-acoes">
+                <div class="acoes-inline" role="group" aria-label="Ações">
+                    <a href="/cadastro/alterar/{{ s.id_servidor }}" class="btn-table btn-table-editar" title="Editar"><i class="bi bi-pencil"></i></a>
+                </div>
+            </td>
+
+        </tr>
+
+        {% endfor %}
+
+    </tbody>
+
+</table>
+
+{% endcall %}
+
+{% endif %}
+
+{% endblock %}
+

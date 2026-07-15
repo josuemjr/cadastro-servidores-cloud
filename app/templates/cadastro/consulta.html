@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, flash_messages, empty_state %}
+{% block title %}Cadastro - {{ app_name }}{% endblock %}
+{% block content %}
+{% set visao = visao if visao is defined else 'ativos' %}
+{% call page_header('bi-people', 'Cadastro de Servidores', 'Consulta e gestão — inclusão, alteração e exclusão a partir desta tela') %}
+    {% if "incluir" in user_perms %}
+    <a href="/cadastro/incluir" class="btn-incluir"><i class="bi bi-person-plus"></i> Incluir</a>
+    {% endif %}
+    {% if "alterar" in user_perms %}
+    <a href="/cadastro/alterar" class="btn-alterar"><i class="bi bi-pencil"></i> Alterar</a>
+    {% endif %}
+    {% if "excluir" in user_perms %}
+    <a href="/cadastro/excluir" class="btn-excluir"><i class="bi bi-person-x"></i> Excluir</a>
+    {% endif %}
+{% endcall %}
+
+{{ flash_messages(msg=msg) }}
+
+<form class="filter-toolbar search-toolbar-form mb-3" method="get" action="/cadastro/" id="filtroCadastroRapido">
+    <span class="filter-toolbar-label"><i class="bi bi-funnel"></i> Filtros</span>
+    <input type="search" name="q" id="filtroRapidoCadastro" class="form-control search-toolbar-input"
+           placeholder="Filtrar por nome, CPF ou ID…" value="{{ q_rapido or '' }}"
+           autocomplete="off" aria-label="Filtro rápido">
+    <nav class="d-inline-flex gap-1 flex-wrap" aria-label="Visão">
+        <a href="?visao=ativos{% if q_rapido %}&q={{ q_rapido | urlencode }}{% endif %}"
+           class="filter-chip {% if visao == 'ativos' %}active{% endif %}">Ativos</a>
+        <a href="?visao=todos{% if q_rapido %}&q={{ q_rapido | urlencode }}{% endif %}"
+           class="filter-chip {% if visao == 'todos' %}active{% endif %}">Todos</a>
+        <a href="?visao=inativos{% if q_rapido %}&q={{ q_rapido | urlencode }}{% endif %}"
+           class="filter-chip {% if visao == 'inativos' %}active{% endif %}">Inativos</a>
+    </nav>
+</form>
+
+{% call modulo_card() %}
+{% if servidores %}
+<table class="table table-hover datatable table-consulta-nowrap" id="tabelaServidores">
+    <thead>
+        <tr>
+            <th>ID</th><th>Nome</th><th>RG</th><th>CPF</th>
+            <th>Perfil</th><th>Cargo</th><th>Cat.</th><th>Situação</th><th>Ações</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for s in servidores %}
+        {% set ativo = s.ativo if s.ativo is defined else true %}
+        <tr class="{% if not ativo %}table-row-inativo{% endif %}"
+            data-busca="{{ (s.id_servidor ~ ' ' ~ (s.nome or '') ~ ' ' ~ (s.cpf or '')) | lower }}">
+            <td>{{ s.id_servidor }}</td>
+            <td>{{ s.nome }}</td>
+            <td>{{ s.rg | fmt_rg(s.dig) or '—' }}</td>
+            <td>{{ s.cpf | fmt_valor('cpf') or '—' }}</td>
+            <td>{{ s.perfil | fmt_texto }}</td>
+            <td>{{ s.cargo_funcao | fmt_texto }}</td>
+            <td>{{ s.cat | fmt_texto }}</td>
+            <td>
+                {% if ativo %}
+                <span class="badge text-bg-success">Ativo</span>
+                {% else %}
+                <span class="badge text-bg-secondary">Inativo</span>
+                {% endif %}
+            </td>
+            <td class="td-acoes">
+                <div class="acoes-inline" role="group" aria-label="Ações">
+                    <a href="/cadastro/ficha/{{ s.id_servidor }}" class="btn-table btn-table-ver" title="Ficha"><i class="bi bi-eye"></i></a>
+                    {% if "alterar" in user_perms and ativo %}
+                    <a href="/cadastro/alterar/{{ s.id_servidor }}" class="btn-table btn-table-editar" title="Alterar"><i class="bi bi-pencil"></i></a>
+                    {% endif %}
+                    <a href="/cadastro/ficha/{{ s.id_servidor }}/pdf" class="btn-table btn-table-pdf" title="Exportar PDF" target="_blank"><i class="bi bi-file-pdf"></i></a>
+                    {% if "excluir" in user_perms and ativo %}
+                    <form method="post" action="/cadastro/excluir/{{ s.id_servidor }}" class="d-inline"
+                          data-confirm="Excluir logicamente {{ s.nome }} ({{ s.id_servidor }})? O histórico será preservado.">
+                        <button type="submit" class="btn-table btn-table-excluir" title="Excluir"><i class="bi bi-trash"></i></button>
+                    </form>
+                    {% endif %}
+                </div>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+{% call empty_state(
+    'Nenhum servidor nesta visão.',
+    cta_href=('/cadastro/incluir' if 'incluir' in user_perms else ''),
+    cta_label=('Incluir servidor' if 'incluir' in user_perms else ''),
+    icon='bi-people',
+    hint='Altere o filtro Ativos / Todos / Inativos ou inclua um novo cadastro.'
+) %}{% endcall %}
+{% endif %}
+{% endcall %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const input = document.getElementById('filtroRapidoCadastro');
+    const table = document.getElementById('tabelaServidores');
+    if (!input || !table) return;
+
+    const applyFallback = () => {
+        const q = (input.value || '').trim().toLowerCase();
+        table.querySelectorAll('tbody tr').forEach((tr) => {
+            const hay = tr.getAttribute('data-busca') || '';
+            tr.style.display = (!q || hay.indexOf(q) !== -1) ? '' : 'none';
+        });
+    };
+
+    const bind = () => {
+        if (typeof $ !== 'undefined' && $.fn.DataTable && $.fn.DataTable.isDataTable(table)) {
+            const dt = $(table).DataTable();
+            input.addEventListener('input', () => {
+                dt.search(input.value || '').draw();
+            });
+            if (input.value) dt.search(input.value).draw();
+            return;
+        }
+        input.addEventListener('input', applyFallback);
+        if (input.value) applyFallback();
+    };
+
+    // DataTables inicializa no DOMContentLoaded; aguarda um tick
+    setTimeout(bind, 0);
+})();
+</script>
+{% endblock %}

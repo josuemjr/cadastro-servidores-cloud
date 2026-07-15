@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card %}
+{% block title %}Auditoria - {{ app_name }}{% endblock %}
+{% block content %}
+{% call page_header('bi-shield-check', 'Auditoria', 'Histórico de alterações no cadastro') %}{% endcall %}
+{% call modulo_card() %}
+<div class="table-responsive">
+<table class="table table-hover datatable">
+    <thead><tr><th>Data</th><th>Hora</th><th>Usuário</th><th>IP</th><th>Operação</th><th>Registro</th><th>Campo</th><th>Anterior</th><th>Novo</th></tr></thead>
+    <tbody>{% for r in registros %}<tr>
+        <td>{{ r.data }}</td><td>{{ r.hora }}</td><td>{{ r.usuario }}</td><td>{{ r.ip }}</td>
+        <td><span class="badge bg-secondary">{{ r.operacao }}</span></td><td>{{ r.registro }}</td>
+        <td>{{ r.campo_alterado }}</td><td>{{ r.valor_anterior }}</td><td>{{ r.valor_novo }}</td>
+    </tr>{% endfor %}</tbody>
+</table>
+</div>
+{% endcall %}
+{% endblock %}

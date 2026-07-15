@@ -1,0 +1,370 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, flash_messages, breadcrumb %}
+{% block title %}{{ 'Inclusão' if modo == 'incluir' else 'Alteração' }} - {{ app_name }}{% endblock %}
+{% block content %}
+{{ breadcrumb([
+    {'label': 'Cadastro', 'url': '/cadastro/'},
+    {'label': ('Incluir' if modo == 'incluir' else 'Alterar'), 'url': ''},
+]) }}
+{% call page_header('bi-person-' ~ ('plus' if modo == 'incluir' else 'gear'),
+    ('Inclusão' if modo == 'incluir' else 'Alteração') ~ ' de Servidor',
+    'Preencha os dados nas seções abaixo') %}
+    <a href="/cadastro/" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Voltar ao Cadastro</a>
+{% endcall %}
+{% if erros %}
+{% set erro_txt = erros | join('; ') %}
+{{ flash_messages(erro=erro_txt) }}
+{% endif %}
+<form method="post" action="{% if modo == 'incluir' %}/cadastro/incluir{% else %}/cadastro/alterar/{{ servidor.id_servidor }}{% endif %}">
+    <div class="card modulo-card form-modulo-card">
+        <nav class="filter-toolbar form-section-nav" role="tablist" aria-label="Seções do cadastro">
+            <span class="filter-toolbar-label">Seções</span>
+            <button type="button" class="filter-chip active" data-bs-toggle="tab" data-bs-target="#tab-pessoais" role="tab">Dados Pessoais</button>
+            <button type="button" class="filter-chip" data-bs-toggle="tab" data-bs-target="#tab-escolaridade" role="tab">Escolaridade</button>
+            <button type="button" class="filter-chip" data-bs-toggle="tab" data-bs-target="#tab-funcionais" role="tab">Dados Funcionais</button>
+            <button type="button" class="filter-chip" data-bs-toggle="tab" data-bs-target="#tab-jornada" role="tab">Jornada</button>
+            <button type="button" class="filter-chip" data-bs-toggle="tab" data-bs-target="#tab-atribuicao" role="tab">Atribuição</button>
+            <button type="button" class="filter-chip" data-bs-toggle="tab" data-bs-target="#tab-afastamento" role="tab">Afastamento</button>
+            <button type="button" class="filter-chip" data-bs-toggle="tab" data-bs-target="#tab-contatos" role="tab">Contatos</button>
+            <button type="button" class="filter-chip" data-bs-toggle="tab" data-bs-target="#tab-emergencia" role="tab">Emergência</button>
+            <button type="button" class="filter-chip" data-bs-toggle="tab" data-bs-target="#tab-complemento" role="tab">Complemento</button>
+        </nav>
+        <div class="card-body tab-content pt-3">
+            <div class="tab-pane fade show active" id="tab-pessoais">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">ID Servidor</label>
+                        <input type="text" class="form-control" value="{{ servidor.id_servidor if servidor else next_id }}" readonly>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Perfil</label>
+                        <select name="perfil" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for p in listas.get('perfil', []) %}
+                            <option value="{{ p }}" {% if servidor and servidor.perfil == p %}selected{% endif %}>{{ p }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Nome *</label>
+                        <input type="text" name="nome" class="form-control" required value="{{ servidor.nome | fmt_campo if servidor else '' }}">
+                    </div>
+                    <div class="col-md-4"><label class="form-label">RG</label><input name="rg" class="form-control" placeholder="0.000.000-0" title="Ex.: 5.135.637-5 ou 14.467.157" value="{{ servidor.rg | fmt_rg(servidor.dig) if servidor else '' }}"></div>
+                    <div class="col-md-3"><label class="form-label">CPF</label><input name="cpf" class="form-control" placeholder="000.000.000-00" title="Ex.: 000.319.073-00" value="{{ servidor.cpf | fmt_valor('cpf') if servidor else '' }}"></div>
+                    <div class="col-md-2"><label class="form-label">Nascimento</label><input type="date" name="nascimento" class="form-control" value="{{ servidor.nascimento | fmt_data_input if servidor and servidor.nascimento else '' }}"></div>
+                    <div class="col-md-2"><label class="form-label">Sexo</label>
+                        <select name="sexo" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for s in listas.get('sexo', []) %}
+                            <option value="{{ s }}" {% if servidor and servidor.sexo == s %}selected{% endif %}>{{ s }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="raca_cor">Raça/Cor</label>
+                        <select id="raca_cor" name="raca_cor" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('raca_cor', []) %}
+                            <option value="{{ v }}" {% if servidor and servidor.get('raca_cor') == v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label" for="deficiencia">Deficiência</label>
+                        <select id="deficiencia" name="deficiencia" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('sim_nao', ['Não', 'Sim']) %}
+                            <option value="{{ v }}" {% if servidor and servidor.get('deficiencia') == v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3" id="wrap-deficiencia-tipo" hidden>
+                        <label class="form-label" for="deficiencia_tipo">Tipo</label>
+                        <select id="deficiencia_tipo" name="deficiencia_tipo" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('deficiencia_tipo', []) %}
+                            <option value="{{ v }}" {% if servidor and servidor.get('deficiencia_tipo') == v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4" id="wrap-deficiencia-detalhe" hidden>
+                        <label class="form-label" for="deficiencia_detalhe">Detalhe</label>
+                        <select id="deficiencia_detalhe" name="deficiencia_detalhe" class="form-select"
+                                data-atual="{{ servidor.get('deficiencia_detalhe', '') | fmt_campo if servidor else '' }}">
+                            <option value="">Selecione</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label" for="deficiencia_multipla">Deficiência múltipla</label>
+                        <select id="deficiencia_multipla" name="deficiencia_multipla" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('sim_nao', ['Não', 'Sim']) %}
+                            <option value="{{ v }}" {% if servidor and servidor.get('deficiencia_multipla') == v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6" id="wrap-deficiencia-multipla-desc" hidden>
+                        <label class="form-label" for="deficiencia_multipla_descricao">Descrição da deficiência múltipla</label>
+                        <input id="deficiencia_multipla_descricao" name="deficiencia_multipla_descricao" class="form-control"
+                               value="{{ servidor.get('deficiencia_multipla_descricao', '') | fmt_campo if servidor else '' }}">
+                    </div>
+                </div>
+            </div>
+            <div class="tab-pane fade" id="tab-escolaridade">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="escolaridade_grau">Grau</label>
+                        <select id="escolaridade_grau" name="escolaridade_grau" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('escolaridade_grau', []) %}
+                            <option value="{{ v }}" {% if servidor and servidor.get('escolaridade_grau') == v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="escolaridade_situacao">Situação</label>
+                        <select id="escolaridade_situacao" name="escolaridade_situacao" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('escolaridade_situacao', []) %}
+                            <option value="{{ v }}" {% if servidor and servidor.get('escolaridade_situacao') == v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="tab-pane fade" id="tab-funcionais">
+                <div class="row g-3">
+                    <div class="col-md-2"><label class="form-label">Quadro</label>
+                        <select name="quadro" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('quadro',[]) %}
+                            <option value="{{ v }}" {% if servidor and servidor.quadro==v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4"><label class="form-label">Cargo/Função</label>
+                        <select name="cargo_funcao" class="form-select">
+                            <option value="">Selecione</option>
+                            {% if servidor and servidor.cargo_funcao and servidor.cargo_funcao not in listas.get('cargo',[]) %}
+                            <option value="{{ servidor.cargo_funcao }}" selected>{{ servidor.cargo_funcao }}</option>
+                            {% endif %}
+                            {% for v in listas.get('cargo',[]) %}
+                            <option value="{{ v }}" {% if servidor and servidor.cargo_funcao==v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2"><label class="form-label">Cat.</label>
+                        <select name="cat" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('cat',[]) %}
+                            <option value="{{ v }}" {% if servidor and servidor.cat==v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2"><label class="form-label">DI</label><input name="di" class="form-control" value="{{ servidor.di | fmt_campo if servidor else '' }}"></div>
+                    <div class="col-md-2"><label class="form-label">RS/PV</label><input name="rs_pv" class="form-control" placeholder="0.000.000/00" title="Ex.: 0.000.000/00 ou 00.000.000/01" value="{{ servidor.rs_pv | fmt_valor('rs_pv') if servidor else '' }}"></div>
+                    <div class="col-md-2"><label class="form-label">Faixa/Nível</label><input name="faixa_nivel" class="form-control" value="{{ servidor.faixa_nivel | fmt_campo if servidor else '' }}"></div>
+                    <div class="col-md-2"><label class="form-label">Tipo</label>
+                        <select name="tipo" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('tipo',[]) %}
+                            <option value="{{ v }}" {% if servidor and servidor.tipo==v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2"><label class="form-label">Data</label><input type="date" name="data" class="form-control" value="{{ servidor.data | fmt_data_input if servidor and servidor.data else '' }}"></div>
+                    <div class="col-md-4"><label class="form-label">Escola Sede</label><input name="escola_sede" class="form-control" value="{{ servidor.escola_sede | fmt_campo if servidor else school_name }}"></div>
+                    <div class="col-md-2"><label class="form-label">Acumulação</label>
+                        <select name="acumulacao" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('sim_nao', ['Não', 'Sim']) %}
+                            <option value="{{ v }}" {% if servidor and servidor.acumulacao == v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="tab-pane fade" id="tab-jornada">
+                <div class="row g-3">
+                    <div class="col-md-3"><label class="form-label">Jornada</label>
+                        <select name="jornada" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('jornada',[]) %}
+                            <option value="{{ v }}" {% if servidor and servidor.jornada==v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3"><label class="form-label">Carga Horária</label><input name="carga_horaria" class="form-control" value="{{ servidor.carga_horaria | fmt_campo if servidor else '' }}"></div>
+                    <div class="col-md-3"><label class="form-label">Carga Suplementar</label><input name="carga_suplementar" class="form-control" value="{{ servidor.carga_suplementar | fmt_campo if servidor else '' }}"></div>
+                    <div class="col-md-3"><label class="form-label">Noturno</label><input name="noturno" class="form-control" value="{{ servidor.noturno | fmt_campo if servidor else '' }}"></div>
+                </div>
+            </div>
+            <div class="tab-pane fade" id="tab-atribuicao">
+                <div class="row g-3">
+                    <div class="col-md-3"><label class="form-label">Tipo de Atribuição</label>
+                        <select name="tipo_atribuicao" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('tipo_atribuicao', listas.get('tipo_de_atribuição', listas.get('tipo_de_atribuicao',[]))) %}
+                            <option value="{{ v }}" {% if servidor and servidor.tipo_atribuicao==v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3"><label class="form-label">Disciplina</label><input name="disciplina" class="form-control" list="disciplinas-list" value="{{ servidor.disciplina | fmt_campo if servidor else '' }}">
+                        <datalist id="disciplinas-list">{% for v in listas.get('disciplina',[]) %}<option value="{{ v }}">{% endfor %}</datalist>
+                    </div>
+                    <div class="col-md-3"><label class="form-label">Turma</label><input name="turma" class="form-control" list="turmas-list" value="{{ servidor.turma | fmt_campo if servidor else '' }}">
+                        <datalist id="turmas-list">{% for v in listas.get('turma',[]) %}<option value="{{ v }}">{% endfor %}</datalist>
+                    </div>
+                    <div class="col-md-3"><label class="form-label">Turno</label>
+                        <select name="turno" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('turno',[]) %}
+                            <option value="{{ v }}" {% if servidor and servidor.turno==v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="tab-pane fade" id="tab-afastamento">
+                <div class="row g-3">
+                    <div class="col-md-3"><label class="form-label">Afastamento</label>
+                        <select name="afastamento" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('sim_nao', ['Não', 'Sim']) %}
+                            <option value="{{ v }}" {% if servidor and servidor.afastamento == v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3"><label class="form-label">Função</label><input name="funcao" class="form-control" value="{{ servidor.funcao | fmt_campo if servidor else '' }}"></div>
+                    <div class="col-md-3"><label class="form-label">Órgão</label><input name="orgao" class="form-control" value="{{ servidor.orgao | fmt_campo if servidor else '' }}"></div>
+                    <div class="col-md-3"><label class="form-label">Município</label><input name="municipio" class="form-control" value="{{ servidor.municipio | fmt_campo if servidor else '' }}"></div>
+                </div>
+            </div>
+            <div class="tab-pane fade" id="tab-contatos">
+                <div class="row g-3">
+                    <div class="col-md-3"><label class="form-label">Celular</label><input name="celular" class="form-control" placeholder="(00) 00000-0000" title="Ex.: (19) 99254-2028" value="{{ servidor.celular | fmt_valor('celular') if servidor else '' }}"></div>
+                    <div class="col-md-3"><label class="form-label">E-mail Pessoal</label><input type="email" name="email_pessoal" class="form-control" value="{{ servidor.email_pessoal | fmt_campo if servidor else '' }}"></div>
+                    <div class="col-md-3"><label class="form-label">E-mail Microsoft</label><input type="email" name="email_microsoft" class="form-control" value="{{ servidor.email_microsoft | fmt_campo if servidor else '' }}"></div>
+                    <div class="col-md-3"><label class="form-label">E-mail Google</label><input type="email" name="email_google" class="form-control" value="{{ servidor.email_google | fmt_campo if servidor else '' }}"></div>
+                </div>
+            </div>
+            <div class="tab-pane fade" id="tab-emergencia">
+                <div class="row g-3 mb-3">
+                    <div class="col-12"><span class="text-muted small fw-semibold">1º Contato de emergência</span></div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="contato">Contato</label>
+                        <input id="contato" name="contato" class="form-control" autocomplete="off"
+                               value="{{ servidor.get('contato', '') | fmt_campo if servidor else '' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="parentesco">Parentesco</label>
+                        <select id="parentesco" name="parentesco" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('parentesco',[]) %}
+                            <option value="{{ v }}" {% if servidor and servidor.get('parentesco') == v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="telefone">Telefone</label>
+                        <input id="telefone" name="telefone" class="form-control" autocomplete="off"
+                               value="{{ servidor.get('telefone', '') | fmt_campo if servidor else '' }}">
+                    </div>
+                </div>
+                <div class="row g-3">
+                    <div class="col-12"><span class="text-muted small fw-semibold">2º Contato de emergência</span></div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="contato2">Contato</label>
+                        <input id="contato2" name="contato2" class="form-control" autocomplete="off"
+                               value="{{ servidor.get('contato2', '') | fmt_campo if servidor else '' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="parentesco2">Parentesco</label>
+                        <select id="parentesco2" name="parentesco2" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('parentesco',[]) %}
+                            <option value="{{ v }}" {% if servidor and servidor.get('parentesco2') == v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="telefone2">Telefone</label>
+                        <input id="telefone2" name="telefone2" class="form-control" autocomplete="off"
+                               value="{{ servidor.get('telefone2', '') | fmt_campo if servidor else '' }}">
+                    </div>
+                </div>
+            </div>
+            <div class="tab-pane fade" id="tab-complemento">
+                <div class="col-12"><label class="form-label">Observações</label>
+                    <textarea name="observacoes" class="form-control" rows="4">{{ servidor.observacoes | fmt_campo if servidor else '' }}</textarea>
+                </div>
+            </div>
+        </div>
+        <div class="card-footer d-flex gap-2">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Salvar</button>
+            <a href="/cadastro/" class="btn btn-outline-secondary">Cancelar</a>
+        </div>
+    </div>
+</form>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function () {
+    const deficiencia = document.getElementById('deficiencia');
+    const tipo = document.getElementById('deficiencia_tipo');
+    const detalhe = document.getElementById('deficiencia_detalhe');
+    const multipla = document.getElementById('deficiencia_multipla');
+    const wrapTipo = document.getElementById('wrap-deficiencia-tipo');
+    const wrapDetalhe = document.getElementById('wrap-deficiencia-detalhe');
+    const wrapMultiDesc = document.getElementById('wrap-deficiencia-multipla-desc');
+    if (!deficiencia || !tipo || !detalhe) return;
+
+    const opcoes = {
+        Auditiva: {{ listas.get('deficiencia_auditiva', []) | tojson }},
+        'Física': {{ listas.get('deficiencia_fisica', []) | tojson }},
+        Visual: {{ listas.get('deficiencia_visual', []) | tojson }},
+    };
+    const valorAtual = detalhe.dataset.atual || '';
+
+    function preencherDetalhe(tipoVal, selecionado) {
+        detalhe.innerHTML = '<option value="">Selecione</option>';
+        const lista = opcoes[tipoVal] || [];
+        lista.forEach((item) => {
+            const opt = document.createElement('option');
+            opt.value = item;
+            opt.textContent = item;
+            if (selecionado && selecionado === item) opt.selected = true;
+            detalhe.appendChild(opt);
+        });
+    }
+
+    function atualizar() {
+        const temDef = deficiencia.value === 'Sim';
+        wrapTipo.hidden = !temDef;
+        if (!temDef) {
+            tipo.value = '';
+            detalhe.value = '';
+            wrapDetalhe.hidden = true;
+        }
+        const tipoVal = tipo.value;
+        const precisaDetalhe = temDef && (tipoVal === 'Auditiva' || tipoVal === 'Física' || tipoVal === 'Visual');
+        wrapDetalhe.hidden = !precisaDetalhe;
+        if (precisaDetalhe) {
+            preencherDetalhe(tipoVal, detalhe.value || valorAtual);
+        } else {
+            detalhe.value = '';
+        }
+        const temMulti = multipla && multipla.value === 'Sim';
+        if (wrapMultiDesc) wrapMultiDesc.hidden = !temMulti;
+    }
+
+    deficiencia.addEventListener('change', atualizar);
+    tipo.addEventListener('change', () => {
+        detalhe.dataset.atual = '';
+        atualizar();
+    });
+    if (multipla) multipla.addEventListener('change', atualizar);
+    atualizar();
+})();
+</script>
+{% endblock %}

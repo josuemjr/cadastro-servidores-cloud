@@ -1,0 +1,82 @@
+"""Configurações da aplicação."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    """Configurações carregadas via variáveis de ambiente."""
+
+    model_config = SettingsConfigDict(
+        env_file=BASE_DIR.parent / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "Cadastro de Servidores"
+    app_version: str = "1.0.0"
+    secret_key: str = "change-me-in-production"
+    session_expire_minutes: int = 60
+    # True força Secure nos cookies; também ativa automaticamente em HTTPS
+    cookie_secure: bool = False
+    school_name: str = "Escola Estadual Coronel Firmino Gonçalves Silveira"
+    school_city: str = "Campinas - São Paulo"
+    school_logo: str = "static/img/logo.png"
+    excel_file: str = "excel/CADASTRO_DE_SERVIDORES.xlsx"
+    protocolo_sei_excel_file: str = "excel/Protocolo SEI.xlsx"
+    backup_retention_days: int = 90
+    debug: bool = False
+    host: str = "0.0.0.0"
+    # 8001 evita conflito com Registro de Matrículas (API na 8000).
+    # Em Render/nuvem, use a variável PORT (o painel injeta automaticamente).
+    port: int = 8001
+    # Atalho no menu para o outro sistema (vazio = ocultar). Produção = :8000
+    matriculas_url: str = "http://127.0.0.1:8000/login"
+    # UDP na LAN — desligado na nuvem (ENABLE_NETWORK_DISCOVERY=false)
+    enable_network_discovery: bool = True
+    # PostgreSQL (local ou Supabase). Ex.:
+    # postgresql+psycopg://postgres:senha@localhost:5432/cadastro_servidores
+    # postgresql://postgres.xxx:senha@aws-0-sa-east-1.pooler.supabase.com:6543/postgres
+    database_url: str = ""
+
+    @property
+    def base_dir(self) -> Path:
+        return BASE_DIR
+
+    @property
+    def excel_path(self) -> Path:
+        return BASE_DIR / self.excel_file
+
+    @property
+    def protocolo_sei_excel_path(self) -> Path:
+        return BASE_DIR / self.protocolo_sei_excel_file
+
+    @property
+    def backups_dir(self) -> Path:
+        return BASE_DIR / "backups"
+
+    @property
+    def logs_dir(self) -> Path:
+        return BASE_DIR / "logs"
+
+    @property
+    def data_dir(self) -> Path:
+        return BASE_DIR / "data"
+
+    @property
+    def templates_dir(self) -> Path:
+        return BASE_DIR / "templates"
+
+    @property
+    def static_dir(self) -> Path:
+        return BASE_DIR / "static"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Retorna instância cacheada das configurações."""
+    return Settings()

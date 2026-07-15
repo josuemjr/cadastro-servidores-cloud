@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, tabela_modulo, modulo_card %}
+{% block title %}Livro Ponto - {{ app_name }}{% endblock %}
+{% block content %}
+{% call page_header('bi-journal-text', 'Livro Ponto', total ~ ' registro(s) — dados cadastrais para controle de ponto') %}
+    <a href="/livro-ponto/pdf?tipo={{ tipo }}" class="btn-pdf" target="_blank"><i class="bi bi-file-pdf"></i> Exportar PDF</a>
+{% endcall %}
+
+<nav class="filter-toolbar" aria-label="Filtrar por categoria">
+    <span class="filter-toolbar-label">Exibir</span>
+    <a href="?tipo=todos" class="filter-chip {% if tipo == 'todos' %}active{% endif %}">Todos</a>
+    <a href="?tipo=funcionarios" class="filter-chip {% if tipo == 'funcionarios' %}active{% endif %}">Funcionários</a>
+    <a href="?tipo=docentes" class="filter-chip {% if tipo == 'docentes' %}active{% endif %}">Docentes</a>
+</nav>
+
+{% call modulo_card() %}
+{{ tabela_modulo(dados, colunas, 'tabela-livro-ponto') }}
+{% endcall %}
+{% endblock %}

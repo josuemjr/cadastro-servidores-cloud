@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% from "macros.html" import page_header, modulo_card %}
+
+{% block title %}{{ alvo.username }} - Usuário{% endblock %}
+
+{% block content %}
+
+{% call page_header('bi-person-badge', 'Dados do Usuário', 'Consulta das informações de acesso') %}
+
+    <a href="/usuarios/{{ alvo.username }}/alterar" class="btn btn-primary"><i class="bi bi-pencil"></i> Alterar</a>
+
+    {% if alvo.username != 'admin' %}
+
+    <form method="post" action="/usuarios/{{ alvo.username }}/excluir" class="d-inline"
+          data-confirm="Excluir o usuário {{ alvo.username }}?">
+
+        <button type="submit" class="btn-excluir"><i class="bi bi-trash"></i> Excluir</button>
+
+    </form>
+
+    {% endif %}
+
+    <a href="/usuarios/" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
+
+{% endcall %}
+
+
+
+<div class="row justify-content-center">
+
+    <div class="col-lg-6">
+
+        {% call modulo_card('ficha-card') %}
+
+        <div class="row g-3">
+
+            <div class="col-sm-6">
+
+                <div class="ficha-field">
+
+                    <span class="ficha-label">Usuário (login)</span>
+
+                    <span class="ficha-value"><code>{{ alvo.username }}</code></span>
+
+                </div>
+
+            </div>
+
+            <div class="col-sm-6">
+
+                <div class="ficha-field">
+
+                    <span class="ficha-label">Status</span>
+
+                    <span class="ficha-value">
+
+                        {% if alvo.ativo %}<span class="badge bg-success">Ativo</span>{% else %}<span class="badge bg-secondary">Inativo</span>{% endif %}
+
+                    </span>
+
+                </div>
+
+            </div>
+
+            <div class="col-12">
+
+                <div class="ficha-field">
+
+                    <span class="ficha-label">Nome completo</span>
+
+                    <span class="ficha-value">{{ alvo.nome }}</span>
+
+                </div>
+
+            </div>
+
+            <div class="col-12">
+
+                <div class="ficha-field">
+
+                    <span class="ficha-label">Perfil de acesso</span>
+
+                    <span class="ficha-value">
+
+                        <span class="badge perfil-badge perfil-{{ alvo.perfil.value }}">{{ perfil_labels[alvo.perfil] }}</span>
+
+                    </span>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        {% endcall %}
+
+    </div>
+
+</div>
+
+{% endblock %}
+

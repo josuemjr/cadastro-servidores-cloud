@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, flash_messages, empty_state %}
+{% block title %}Protocolo SEI - {{ app_name }}{% endblock %}
+{% block content %}
+{% set badges = status_badge_class if status_badge_class is defined else {
+    'Concluído': 'sei-status-concluido',
+    'Em andamento': 'sei-status-andamento',
+    'Pendente': 'sei-status-pendente',
+    'Devolvido': 'sei-status-devolvido'
+} %}
+{% set counts = contagens if contagens is defined else {
+    'enviados': 0, 'recebidos': 0, 'concluidos': 0
+} %}
+{% call page_header('bi-file-earmark-ruled', 'Protocolo SEI', 'Protocolos enviados, recebidos e concluídos') %}
+    {% if "backup" in user_perms %}
+    <form method="post" action="/protocolo-sei/backup-excel" class="d-inline">
+        <button type="submit" class="btn-excel"><i class="bi bi-file-earmark-excel"></i> Backup Excel</button>
+    </form>
+    <form method="post" action="/protocolo-sei/restaurar-excel" class="d-inline"
+          data-confirm="RESTAURAÇÃO DE EMERGÊNCIA: substitui todos os protocolos atuais pelos dados da planilha Protocolo SEI.xlsx. Continuar?"
+          data-confirm-ok="Restaurar">
+        <button type="submit" class="btn-restaurar"><i class="bi bi-exclamation-triangle"></i> Restaurar do Excel</button>
+    </form>
+    {% endif %}
+    {% if "excluir" in user_perms %}
+    <form method="post" action="/protocolo-sei/excluir-todos" class="d-inline"
+          data-confirm="EXCLUSÃO TOTAL: apaga TODOS os protocolos enviados e recebidos do SEI. Esta ação não pode ser desfeita (um backup de dados será gerado antes). Continuar?">
+        <button type="submit" class="btn-excluir"><i class="bi bi-trash"></i> Excluir todos</button>
+    </form>
+    {% endif %}
+{% endcall %}
+
+{{ flash_messages(msg=msg, erro=erro) }}
+
+{% if sei_status %}
+<div class="alert alert-secondary py-2 mb-3">
+    <i class="bi bi-info-circle"></i>
+    Fonte: <code>data/protocolo_sei.json</code>.
+    Backup Excel:
+    {% if sei_status.ultimo_em %}último em <strong>{{ sei_status.ultimo_em }}</strong>{% else %}<strong>ainda não gerado</strong>{% endif %}
+    {% if sei_status.pendente %} — alterações pendentes de exportação.{% endif %}
+</div>
+{% endif %}
+
+<nav class="filter-toolbar module-tabs" aria-label="Tipos de protocolo">
+    <span class="filter-toolbar-label">Protocolos</span>
+    <a href="?aba=enviados" class="filter-chip {% if aba == 'enviados' %}active{% endif %}">Enviados</a>
+    <a href="?aba=recebidos" class="filter-chip {% if aba == 'recebidos' %}active{% endif %}">Recebidos</a>
+    <a href="?aba=concluidos" class="filter-chip {% if aba == 'concluidos' %}active{% endif %}">Concluídos</a>
+</nav>
+
+<form class="filter-toolbar search-toolbar-form mb-3" method="get" action="/protocolo-sei/">
+    <input type="hidden" name="aba" value="{{ aba }}">
+    <span class="filter-toolbar-label"><i class="bi bi-search"></i> Buscar</span>
+    <input name="q" class="form-control search-toolbar-input" placeholder="Nº SEI, assunto, interessado..." value="{{ q }}">
+    {% if q %}<a href="?aba={{ aba }}" class="btn btn-outline-secondary btn-sm" title="Limpar"><i class="bi bi-x-lg"></i></a>{% endif %}
+    <button type="submit" class="btn btn-primary btn-sm">Buscar</button>
+</form>
+
+{% set tipo_form = tipo_edicao if tipo_edicao else aba %}
+{% if pode_editar and (aba != 'concluidos' or editando) %}
+{% call modulo_card('mb-3') %}
+<h5 class="card-section-title">
+    {% if editando %}
+    <i class="bi bi-pencil"></i> Alterar protocolo {{ editando.n_registro_sei }}
+    {% else %}
+    <i class="bi bi-plus-circle"></i> Incluir {{ 'enviado' if aba == 'enviados' else 'recebido' }}
+    {% endif %}
+</h5>
+<form method="post"
+      action="{% if editando %}/protocolo-sei/alterar/{{ tipo_form }}/{{ editando.id }}{% else %}/protocolo-sei/incluir/{{ aba }}{% endif %}">
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label">Nº Registro SEI *</label>
+            <input name="n_registro_sei" class="form-control" required
+                   value="{{ editando.n_registro_sei if editando else '' }}"
+                   placeholder="015.00000000/2026-00">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Data *</label>
+            <input type="date" name="data" class="form-control" required
+                   value="{{ editando.data if editando and editando.data else '' }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Status *</label>
+            <select name="status" id="sei-status" class="form-select" required>
+                <option value="">Selecione</option>
+                {% for s in status_opcoes %}
+                <option value="{{ s }}" {% if editando and editando.status == s %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Conclusão</label>
+            <input type="date" name="conclusao" id="sei-conclusao" class="form-control"
+                   value="{{ editando.conclusao if editando and editando.conclusao else '' }}">
+        </div>
+        <div class="col-12">
+            <label class="form-label">Interessado *</label>
+            <input name="interessado" class="form-control" required
+                   value="{{ editando.interessado if editando else '' }}">
+        </div>
+        <div class="col-12">
+            <label class="form-label">Assunto *</label>
+            <input name="assunto" class="form-control" required
+                   value="{{ editando.assunto if editando else '' }}">
+        </div>
+        {% if tipo_form == 'enviados' %}
+        <div class="col-12">
+            <label class="form-label">Destinatário</label>
+            <input name="destinatario" class="form-control"
+                   value="{{ editando.destinatario if editando else '' }}">
+            <input type="hidden" name="origem" value="">
+        </div>
+        {% else %}
+        <div class="col-12">
+            <label class="form-label">Origem</label>
+            <input name="origem" class="form-control"
+                   value="{{ editando.origem if editando else '' }}">
+            <input type="hidden" name="destinatario" value="">
+        </div>
+        {% endif %}
+        <div class="col-12">
+            <label class="form-label">Observações</label>
+            <textarea name="observacoes" class="form-control" rows="2">{{ editando.observacoes if editando else '' }}</textarea>
+        </div>
+        <div class="col-12 d-flex gap-2">
+            <button type="submit" class="btn btn-primary">
+                {% if editando %}Salvar alterações{% else %}Incluir{% endif %}
+            </button>
+            {% if editando %}
+            <a href="/protocolo-sei/?aba={{ aba }}" class="btn btn-outline-secondary">Cancelar</a>
+            {% endif %}
+        </div>
+    </div>
+</form>
+{% endcall %}
+{% endif %}
+
+{% call modulo_card() %}
+{% set n_cols = 7 %}
+{% if aba == 'concluidos' %}{% set n_cols = n_cols + 1 %}{% endif %}
+{% if pode_editar or pode_excluir %}{% set n_cols = n_cols + 1 %}{% endif %}
+<h5 class="card-section-title">
+    {% if aba == 'enviados' %}Enviados
+    {% elif aba == 'recebidos' %}Recebidos
+    {% else %}Concluídos{% endif %}
+    <span class="badge bg-primary ms-1">{{ counts.get(aba, itens|length) }}</span>
+</h5>
+<div class="table-responsive">
+<table class="table table-hover datatable mb-0">
+    <thead>
+        <tr>
+            {% if aba == 'concluidos' %}<th>Tipo</th>{% endif %}
+            <th>Nº SEI</th>
+            <th>Data</th>
+            <th>Assunto</th>
+            <th>Interessado</th>
+            {% if aba == 'concluidos' %}
+            <th>Destinatário / Origem</th>
+            {% else %}
+            <th>{{ 'Destinatário' if aba == 'enviados' else 'Origem' }}</th>
+            {% endif %}
+            <th>Status</th>
+            <th>Conclusão</th>
+            {% if pode_editar or pode_excluir %}<th class="text-end">Ações</th>{% endif %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in itens %}
+        {% set tipo_item = item.tipo if item.tipo else aba %}
+        <tr>
+            {% if aba == 'concluidos' %}
+            <td>
+                {% if tipo_item == 'enviados' %}
+                <span class="badge sei-tipo-enviado">Enviado</span>
+                {% else %}
+                <span class="badge sei-tipo-recebido">Recebido</span>
+                {% endif %}
+            </td>
+            {% endif %}
+            <td class="text-nowrap">{{ item.n_registro_sei }}</td>
+            <td class="text-nowrap">{{ item.data | fmt_data }}</td>
+            <td>{{ item.assunto }}</td>
+            <td>{{ item.interessado or '—' }}</td>
+            <td>
+                {% if tipo_item == 'enviados' %}{{ item.destinatario or '—' }}
+                {% else %}{{ item.origem or '—' }}{% endif %}
+            </td>
+            <td>
+                <span class="badge {{ badges.get(item.status, 'sei-status-andamento') }}">{{ item.status }}</span>
+            </td>
+            <td class="text-nowrap">{{ item.conclusao | fmt_data if item.conclusao else '—' }}</td>
+            {% if pode_editar or pode_excluir %}
+            <td class="td-acoes">
+                <div class="acoes-inline" role="group" aria-label="Ações">
+                {% if pode_editar %}
+                <a href="/protocolo-sei/alterar/{{ tipo_item }}/{{ item.id }}" class="btn-table btn-table-editar" title="Alterar">
+                    <i class="bi bi-pencil"></i>
+                </a>
+                {% endif %}
+                {% if pode_excluir %}
+                <form method="post" action="/protocolo-sei/excluir/{{ tipo_item }}" class="d-inline"
+                      data-confirm="Excluir o protocolo {{ item.n_registro_sei }}?">
+                    <input type="hidden" name="id_protocolo" value="{{ item.id }}">
+                    <button type="submit" class="btn-table btn-table-excluir" title="Excluir"><i class="bi bi-trash"></i></button>
+                </form>
+                {% endif %}
+                </div>
+            </td>
+            {% endif %}
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="{{ n_cols }}">
+                {% if pode_editar and (aba != 'concluidos' or editando) %}
+                {{ empty_state(
+                    'Nenhum protocolo encontrado.',
+                    hint='Use o formulário acima para incluir.',
+                    icon='bi-file-earmark-ruled'
+                ) }}
+                {% else %}
+                {{ empty_state(
+                    'Nenhum protocolo encontrado.',
+                    icon='bi-file-earmark-ruled'
+                ) }}
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endcall %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const conclusao = document.getElementById('sei-conclusao');
+    const status = document.getElementById('sei-status');
+    if (!conclusao || !status) return;
+    function sincronizarStatus() {
+        if (conclusao.value) {
+            status.value = 'Concluído';
+        }
+    }
+    conclusao.addEventListener('change', sincronizarStatus);
+    sincronizarStatus();
+})();
+</script>
+{% endblock %}

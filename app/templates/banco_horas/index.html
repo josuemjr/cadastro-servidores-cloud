@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, flash_messages, empty_state %}
+{% block title %}Banco de Horas - {{ app_name }}{% endblock %}
+{% block content %}
+{% set counts = contagens if contagens is defined else {'contas': 0, 'movimentos': 0} %}
+{% set cargos = (listas.get('cargo', []) if listas is defined and listas else []) %}
+
+{% call page_header('bi-clock-history', 'Banco de Horas', 'Controle de saldo de horas extras da unidade') %}
+    <a href="/banco-de-horas/excel-saldos?q={{ q }}" class="btn-excel"><i class="bi bi-file-earmark-excel"></i> Exportar Excel</a>
+    <a href="/banco-de-horas/pdf-saldos?q={{ q }}" class="btn-pdf" target="_blank"><i class="bi bi-file-pdf"></i> Exportar PDF</a>
+{% endcall %}
+
+{{ flash_messages(msg=msg, erro=erro) }}
+
+<nav class="filter-toolbar module-tabs" aria-label="Banco de Horas">
+    <span class="filter-toolbar-label">Módulo</span>
+    <a href="?aba=saldos" class="filter-chip {% if aba == 'saldos' %}active{% endif %}">Saldos <span class="badge bg-secondary">{{ counts.contas }}</span></a>
+    <a href="?aba=movimentar" class="filter-chip {% if aba == 'movimentar' %}active{% endif %}">Movimentar</a>
+    <a href="?aba=consulta" class="filter-chip {% if aba == 'consulta' %}active{% endif %}">Consulta</a>
+    <a href="?aba=historico" class="filter-chip {% if aba == 'historico' %}active{% endif %}">Histórico <span class="badge bg-secondary">{{ counts.movimentos }}</span></a>
+</nav>
+
+{# ── Saldos / cadastro ── #}
+{% if aba == 'saldos' %}
+{% if pode_editar %}
+{% call modulo_card('mb-3') %}
+<h5 class="card-section-title">{% if editando %}Alterar conta{% else %}Cadastrar saldo inicial{% endif %}</h5>
+<p class="text-muted small mb-2">Informe o saldo já existente na implantação. Formatos: <code>42h30</code>, <code>8h</code>, <code>02:30</code>.</p>
+<form method="post" action="{% if editando %}/banco-de-horas/alterar-conta/{{ editando.id }}{% else %}/banco-de-horas/incluir-conta{% endif %}">
+    <div class="row g-3">
+        <div class="col-md-5"><label class="form-label">Nome *</label><input name="nome" class="form-control" required value="{{ editando.nome if editando else '' }}"></div>
+        <div class="col-md-3"><label class="form-label">CPF *</label><input name="cpf" class="form-control js-cpf" required maxlength="14" value="{{ editando.cpf if editando else '' }}"></div>
+        <div class="col-md-4">
+            <label class="form-label">Cargo/Função</label>
+            <select name="cargo_funcao" class="form-select">
+                <option value="">—</option>
+                {% if editando and editando.cargo_funcao and editando.cargo_funcao not in cargos %}
+                <option value="{{ editando.cargo_funcao }}" selected>{{ editando.cargo_funcao }}</option>
+                {% endif %}
+                {% for v in cargos %}<option value="{{ v }}" {% if editando and editando.cargo_funcao == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Saldo inicial *</label>
+            <input name="saldo_inicial" class="form-control" required placeholder="42h30"
+                   value="{{ editando.saldo_inicial if editando else '' }}"
+                   {% if editando and editando.qtd_movimentos %}title="Com movimentos, o saldo inicial não é alterado"{% endif %}>
+            {% if editando and editando.qtd_movimentos %}<div class="form-text">Há movimentações: o saldo inicial permanece fixo; use crédito/débito para ajustar.</div>{% endif %}
+        </div>
+        <div class="col-md-3"><label class="form-label">Data de referência *</label><input type="date" name="data_referencia" class="form-control" required value="{{ editando.data_referencia | fmt_data_input if editando else '' }}"></div>
+        <div class="col-md-6"><label class="form-label">Observações</label><input name="observacoes" class="form-control" value="{{ editando.observacoes if editando else '' }}"></div>
+        <div class="col-12 d-flex gap-2">
+            <button class="btn btn-primary" type="submit">Salvar</button>
+            {% if editando %}<a href="?aba=saldos" class="btn btn-outline-secondary">Cancelar</a>{% endif %}
+        </div>
+    </div>
+</form>
+{% endcall %}
+{% endif %}
+{% call modulo_card() %}
+<form class="filter-toolbar search-toolbar-form mb-3" method="get"><input type="hidden" name="aba" value="saldos">
+    <input name="q" class="form-control search-toolbar-input" placeholder="Nome ou CPF..." value="{{ q }}">
+    <button class="btn btn-primary btn-sm" type="submit">Buscar</button>
+</form>
+<h5 class="card-section-title">Contas <span class="badge bg-primary">{{ contas|length }}</span></h5>
+<div class="table-responsive">
+<table class="table table-hover datatable table-consulta-nowrap mb-0">
+    <thead><tr><th>Nome</th><th>CPF</th><th>Cargo</th><th>Saldo inicial</th><th>Saldo atual</th><th>Ref.</th>{% if pode_editar or pode_excluir %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for x in contas %}
+    <tr>
+        <td>{{ x.nome }}</td><td>{{ x.cpf }}</td><td>{{ x.cargo_funcao or '—' }}</td>
+        <td>{{ x.saldo_inicial }}</td><td><strong>{{ x.saldo_atual }}</strong></td>
+        <td>{{ x.data_referencia | fmt_data }}</td>
+        {% if pode_editar or pode_excluir %}
+            <td class="td-acoes">
+                <div class="acoes-inline" role="group" aria-label="Ações">
+                    <a class="btn-table btn-table-buscar" href="?aba=consulta&cpf={{ x.cpf | replace('.', '') | replace('-', '') }}" title="Consulta"><i class="bi bi-search"></i></a>
+                    {% if pode_editar %}<a class="btn-table btn-table-editar" href="/banco-de-horas/alterar/{{ x.id }}" title="Alterar"><i class="bi bi-pencil"></i></a>{% endif %}
+                    {% if pode_excluir %}
+                    <form class="d-inline" method="post" action="/banco-de-horas/excluir-conta"
+                          data-confirm="Excluir conta e todo o histórico?">
+                        <input type="hidden" name="id_reg" value="{{ x.id }}">
+                        <button type="submit" class="btn-table btn-table-excluir" title="Excluir"><i class="bi bi-trash"></i></button>
+                    </form>
+                    {% endif %}
+                </div>
+            </td>
+        {% endif %}
+    </tr>
+    {% else %}
+    <tr>
+        <td colspan="7">
+            {% if pode_editar %}
+            {{ empty_state(
+                'Nenhuma conta cadastrada.',
+                cta_href='?aba=saldos',
+                cta_label='Cadastrar saldo',
+                icon='bi-clock-history',
+                hint='Use o formulário acima ou vá em Movimentar após cadastrar.'
+            ) }}
+            {% else %}
+            {{ empty_state('Nenhuma conta cadastrada.', icon='bi-clock-history') }}
+            {% endif %}
+        </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endcall %}
+{% endif %}
+
+{# ── Movimentar ── #}
+{% if aba == 'movimentar' %}
+{% if pode_editar %}
+{% call modulo_card('mb-3') %}
+<h5 class="card-section-title">Registrar crédito ou débito</h5>
+<form method="post" action="/banco-de-horas/movimentar">
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label">Servidor (CPF) *</label>
+            <select name="cpf" class="form-select" required>
+                <option value="">Selecione</option>
+                {% for x in contas %}
+                <option value="{{ x.cpf }}">{{ x.nome }} — {{ x.cpf }} ({{ x.saldo_atual }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Tipo *</label>
+            <select name="tipo" class="form-select" required>
+                <option value="Crédito">Crédito</option>
+                <option value="Débito">Débito</option>
+            </select>
+        </div>
+        <div class="col-md-2"><label class="form-label">Data *</label><input type="date" name="data" class="form-control" required></div>
+        <div class="col-md-2"><label class="form-label">Horas *</label><input name="quantidade" class="form-control" required placeholder="2h30"></div>
+        <div class="col-md-4"><label class="form-label">Motivo *</label><input name="motivo" class="form-control" required></div>
+        <div class="col-md-6"><label class="form-label">Observação</label><input name="observacao" class="form-control"></div>
+        <div class="col-12"><button class="btn btn-primary" type="submit">Registrar</button></div>
+    </div>
+</form>
+{% endcall %}
+{% else %}
+<div class="alert alert-info">Seu perfil é somente consulta.</div>
+{% endif %}
+{% endif %}
+
+{# ── Consulta ── #}
+{% if aba == 'consulta' %}
+{% call modulo_card('mb-3') %}
+<form method="get" class="row g-2 align-items-end">
+    <input type="hidden" name="aba" value="consulta">
+    <div class="col-md-4"><label class="form-label">CPF</label><input name="cpf" class="form-control js-cpf" value="{{ cpf }}" placeholder="000.000.000-00"></div>
+    <div class="col-md-2"><button class="btn btn-primary" type="submit">Consultar</button></div>
+</form>
+{% endcall %}
+{% if consulta %}
+{% call modulo_card() %}
+<h5 class="card-section-title">{{ consulta.nome }}</h5>
+<div class="row g-3">
+    <div class="col-md-3"><div class="text-muted small">CPF</div><div>{{ consulta.cpf }}</div></div>
+    <div class="col-md-3"><div class="text-muted small">Saldo atual</div><div class="fs-4">{{ consulta.saldo_atual }}</div></div>
+    <div class="col-md-3"><div class="text-muted small">Último crédito</div>
+        <div>{% if consulta.ultimo_credito %}{{ consulta.ultimo_credito.data | fmt_data }} — {{ consulta.ultimo_credito.horas }}{% else %}—{% endif %}</div>
+    </div>
+    <div class="col-md-3"><div class="text-muted small">Último débito</div>
+        <div>{% if consulta.ultimo_debito %}{{ consulta.ultimo_debito.data | fmt_data }} — {{ consulta.ultimo_debito.horas }}{% else %}—{% endif %}</div>
+    </div>
+</div>
+<div class="mt-3 d-flex gap-2 flex-wrap">
+    <a class="btn-pdf" target="_blank"
+       href="/banco-de-horas/pdf-extrato?cpf={{ consulta.cpf | replace('.', '') | replace('-', '') }}&data_ini={{ data_ini }}&data_fim={{ data_fim }}"><i class="bi bi-file-pdf"></i> Exportar PDF</a>
+    <a class="btn-excel"
+       href="/banco-de-horas/excel-extrato?cpf={{ consulta.cpf | replace('.', '') | replace('-', '') }}&data_ini={{ data_ini }}&data_fim={{ data_fim }}"><i class="bi bi-file-earmark-excel"></i> Exportar Excel</a>
+    <a class="btn btn-sm btn-outline-secondary" href="?aba=historico&cpf={{ consulta.cpf | replace('.', '') | replace('-', '') }}">Ver histórico</a>
+</div>
+{% endcall %}
+{% elif cpf %}
+{{ flash_messages(warning='Nenhuma conta encontrada para este CPF.') }}
+{% endif %}
+{% endif %}
+
+{# ── Histórico ── #}
+{% if aba == 'historico' %}
+{% call modulo_card() %}
+<form class="filter-toolbar search-toolbar-form mb-3" method="get">
+    <input type="hidden" name="aba" value="historico">
+    <input name="q" class="form-control" placeholder="Nome..." value="{{ q }}" style="max-width:10rem">
+    <input name="cpf" class="form-control js-cpf" placeholder="CPF" value="{{ cpf }}" style="max-width:10rem">
+    <input type="date" name="data_ini" class="form-control" value="{{ data_ini }}" style="max-width:10rem">
+    <input type="date" name="data_fim" class="form-control" value="{{ data_fim }}" style="max-width:10rem">
+    <button class="btn btn-primary btn-sm" type="submit">Filtrar</button>
+</form>
+<h5 class="card-section-title">Movimentações</h5>
+<div class="table-responsive">
+<table class="table table-hover datatable mb-0">
+    <thead><tr><th>Data</th><th>Nome</th><th>Tipo</th><th>Horas</th><th>Motivo</th><th>Observação</th>{% if pode_excluir %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for m in movimentos %}
+    <tr>
+        <td class="text-nowrap">{{ m.data | fmt_data }}</td>
+        <td>{{ m.nome }}</td>
+        <td>{% if m.tipo == 'Crédito' %}<span class="badge text-bg-success">Crédito</span>{% else %}<span class="badge text-bg-warning">Débito</span>{% endif %}</td>
+        <td>{{ m.horas }}</td>
+        <td>{{ m.motivo }}</td>
+        <td>{{ m.observacao or '—' }}</td>
+        {% if pode_excluir %}
+        <td class="td-acoes">
+            <div class="acoes-inline">
+                <form method="post" action="/banco-de-horas/excluir-movimento" class="d-inline"
+                      data-confirm="Excluir movimento?">
+                    <input type="hidden" name="id_reg" value="{{ m.id }}">
+                    <button type="submit" class="btn-table btn-table-excluir" title="Excluir"><i class="bi bi-trash"></i></button>
+                </form>
+            </div>
+        </td>
+        {% endif %}
+    </tr>
+    {% else %}<tr><td colspan="7" class="text-muted text-center">Nenhum movimento</td></tr>{% endfor %}
+    </tbody>
+</table>
+</div>
+{% endcall %}
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    document.querySelectorAll('.js-cpf').forEach(function (input) {
+        input.addEventListener('input', function () {
+            var d = this.value.replace(/\D/g, '').slice(0, 11);
+            if (d.length > 9) this.value = d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9);
+            else if (d.length > 6) this.value = d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6);
+            else if (d.length > 3) this.value = d.slice(0,3)+'.'+d.slice(3);
+            else this.value = d;
+        });
+    });
+})();
+</script>
+{% endblock %}

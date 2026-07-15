@@ -1,0 +1,453 @@
+"""Serviço de cadastro de servidores — persistência PostgreSQL."""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from typing import Any
+
+from loguru import logger
+from sqlalchemy import delete, select
+
+from app.core.config import Settings, get_settings
+from app.core.constants import DATA_START_ROW, EDITABLE_FIELDS, format_servidor_id
+from app.core.dates import date_to_iso, parse_date
+from app.core.formatters import formatar_celular, formatar_cpf, formatar_rs_pv, normalizar_cpf_digitos, parse_rg_completo
+from app.core.strings import normalizar_texto
+from app.db.models import ServidorRow
+from app.db.session import session_scope
+from app.models.servidor import Servidor
+from app.services.backup_service import BackupService
+from app.services.idade_service import aplicar_idade_calculada
+
+
+CAMPOS_DATA = frozenset({"nascimento", "data"})
+CAMPOS_LISTA = {
+    "perfil": "perfil",
+    "sexo": "sexo",
+    "raca_cor": "raca_cor",
+    "deficiencia": "sim_nao",
+    "deficiencia_tipo": "deficiencia_tipo",
+    "deficiencia_multipla": "sim_nao",
+    "escolaridade_grau": "escolaridade_grau",
+    "escolaridade_situacao": "escolaridade_situacao",
+    "quadro": "quadro",
+    "cargo_funcao": "cargo",
+    "cat": "cat",
+    "tipo": "tipo",
+    "jornada": "jornada",
+    "tipo_atribuicao": "tipo_atribuicao",
+    "turno": "turno",
+    "parentesco": "parentesco",
+    "parentesco2": "parentesco",
+    "acumulacao": "sim_nao",
+    "afastamento": "sim_nao",
+}
+
+_SERVIDOR_COLS = {c.name for c in ServidorRow.__table__.columns}
+
+
+class ServidorService:
+    """Repository de servidores em PostgreSQL."""
+
+    def __init__(self, settings: Settings | None = None):
+        self.settings = settings or get_settings()
+        self.backup_service = BackupService(self.settings)
+
+    def invalidar_cache(self) -> None:
+        return None
+
+    @staticmethod
+    def _normalize_str(value: Any) -> str | None:
+        return normalizar_texto(value)
+
+    def _canonico_lista(self, chave_lista: str, valor: str | None) -> str | None:
+        if not valor:
+            return None
+        from app.services.lista_service import get_lista_service
+
+        itens = get_lista_service().get_lista(chave_lista)
+        for item in itens:
+            if item.lower() == valor.lower():
+                return item
+        return valor
+
+    def _canonico_disciplina_turma(self, campo: str, valor: str | None) -> str | None:
+        if not valor:
+            return None
+        from app.services.pedagogico_service import PedagogicoService
+
+        ped = PedagogicoService()
+        if campo == "disciplina":
+            opcoes = ped.get_disciplinas()
+        else:
+            opcoes = [t["nome"] for t in ped.get_turmas_registros()]
+        for item in opcoes:
+            if item.lower() == valor.lower():
+                return item
+        return valor
+
+    def _aplicar_formatos(self, data: dict[str, Any]) -> dict[str, Any]:
+        out = dict(data)
+        if out.get("nome"):
+            out["nome"] = str(out["nome"]).strip().upper()
+        if out.get("rs_pv"):
+            fmt = formatar_rs_pv(out["rs_pv"])
+            out["rs_pv"] = fmt if fmt else out["rs_pv"]
+        if out.get("celular"):
+            fmt = formatar_celular(out["celular"])
+            out["celular"] = fmt if fmt else out["celular"]
+        if out.get("cpf"):
+            fmt = formatar_cpf(out["cpf"])
+            out["cpf"] = fmt if fmt else out["cpf"]
+        if out.get("rg") is not None:
+            rg_texto = str(out["rg"]).strip()
+            if rg_texto and ("." in rg_texto or "-" in rg_texto):
+                body, dig_parsed = parse_rg_completo(rg_texto)
+                out["rg"] = body
+                if dig_parsed is not None:
+                    out["dig"] = dig_parsed
+            elif rg_texto:
+                out["rg"] = re.sub(r"\D", "", rg_texto) or rg_texto
+
+        if (out.get("deficiencia") or "").strip().lower() != "sim":
+            out["deficiencia_tipo"] = None
+            out["deficiencia_detalhe"] = None
+        else:
+            tipo = (out.get("deficiencia_tipo") or "").strip()
+            if tipo not in {"Auditiva", "Física", "Visual"}:
+                out["deficiencia_detalhe"] = None
+        if (out.get("deficiencia_multipla") or "").strip().lower() != "sim":
+            out["deficiencia_multipla_descricao"] = None
+
+        for campo, chave_lista in CAMPOS_LISTA.items():
+            if out.get(campo):
+                out[campo] = self._canonico_lista(chave_lista, str(out[campo]))
+        detalhe = out.get("deficiencia_detalhe")
+        tipo = out.get("deficiencia_tipo")
+        if detalhe and tipo == "Auditiva":
+            out["deficiencia_detalhe"] = self._canonico_lista("deficiencia_auditiva", str(detalhe))
+        elif detalhe and tipo == "Física":
+            out["deficiencia_detalhe"] = self._canonico_lista("deficiencia_fisica", str(detalhe))
+        elif detalhe and tipo == "Visual":
+            out["deficiencia_detalhe"] = self._canonico_lista("deficiencia_visual", str(detalhe))
+
+        for campo in ("disciplina", "turma"):
+            if out.get(campo):
+                out[campo] = self._canonico_disciplina_turma(campo, str(out[campo]))
+        for campo in EDITABLE_FIELDS:
+            if campo in CAMPOS_DATA or campo == "id_servidor":
+                continue
+            if campo in out:
+                out[campo] = self._normalize_str(out[campo])
+        return out
+
+    @staticmethod
+    def _row_to_legacy_dict(row: ServidorRow) -> dict[str, Any]:
+        d = row.to_dict()
+        for campo in CAMPOS_DATA:
+            val = d.get(campo)
+            if isinstance(val, date):
+                d[campo] = val.isoformat()
+        return d
+
+    def _dict_to_servidor(self, raw: dict[str, Any], row_index: int) -> Servidor:
+        srv = Servidor(
+            row_index=row_index,
+            id_servidor=self._normalize_str(raw.get("id_servidor")),
+            perfil=self._normalize_str(raw.get("perfil")),
+            nome=str(raw.get("nome") or "").strip().upper(),
+            rg=self._normalize_str(raw.get("rg")),
+            dig=self._normalize_str(raw.get("dig")),
+            cpf=self._normalize_str(raw.get("cpf")),
+            nascimento=parse_date(raw.get("nascimento")),
+            idade=raw.get("idade"),
+            sexo=self._normalize_str(raw.get("sexo")),
+            raca_cor=self._normalize_str(raw.get("raca_cor")),
+            deficiencia=self._normalize_str(raw.get("deficiencia")),
+            deficiencia_tipo=self._normalize_str(raw.get("deficiencia_tipo")),
+            deficiencia_detalhe=self._normalize_str(raw.get("deficiencia_detalhe")),
+            deficiencia_multipla=self._normalize_str(raw.get("deficiencia_multipla")),
+            deficiencia_multipla_descricao=self._normalize_str(raw.get("deficiencia_multipla_descricao")),
+            escolaridade_grau=self._normalize_str(raw.get("escolaridade_grau")),
+            escolaridade_situacao=self._normalize_str(raw.get("escolaridade_situacao")),
+            quadro=self._normalize_str(raw.get("quadro")),
+            cargo_funcao=self._normalize_str(raw.get("cargo_funcao")),
+            cat=self._normalize_str(raw.get("cat")),
+            di=self._normalize_str(raw.get("di")),
+            rs_pv=self._normalize_str(raw.get("rs_pv")),
+            faixa_nivel=self._normalize_str(raw.get("faixa_nivel")),
+            tipo=self._normalize_str(raw.get("tipo")),
+            data=parse_date(raw.get("data")),
+            escola_sede=self._normalize_str(raw.get("escola_sede")),
+            acumulacao=self._normalize_str(raw.get("acumulacao")),
+            jornada=self._normalize_str(raw.get("jornada")),
+            carga_horaria=self._normalize_str(raw.get("carga_horaria")),
+            carga_suplementar=self._normalize_str(raw.get("carga_suplementar")),
+            noturno=self._normalize_str(raw.get("noturno")),
+            tipo_atribuicao=self._normalize_str(raw.get("tipo_atribuicao")),
+            disciplina=self._normalize_str(raw.get("disciplina")),
+            turma=self._normalize_str(raw.get("turma")),
+            turno=self._normalize_str(raw.get("turno")),
+            afastamento=self._normalize_str(raw.get("afastamento")),
+            funcao=self._normalize_str(raw.get("funcao")),
+            orgao=self._normalize_str(raw.get("orgao")),
+            municipio=self._normalize_str(raw.get("municipio")),
+            celular=self._normalize_str(raw.get("celular")),
+            email_pessoal=self._normalize_str(raw.get("email_pessoal")),
+            email_microsoft=self._normalize_str(raw.get("email_microsoft")),
+            email_google=self._normalize_str(raw.get("email_google")),
+            contato=self._normalize_str(raw.get("contato")),
+            parentesco=self._normalize_str(raw.get("parentesco")),
+            telefone=self._normalize_str(raw.get("telefone")),
+            contato2=self._normalize_str(raw.get("contato2")),
+            parentesco2=self._normalize_str(raw.get("parentesco2")),
+            telefone2=self._normalize_str(raw.get("telefone2")),
+            observacoes=self._normalize_str(raw.get("observacoes")),
+            ativo=bool(raw.get("ativo", True)),
+        )
+        return aplicar_idade_calculada(srv)
+
+    def _servidor_to_dict(self, srv: Servidor) -> dict[str, Any]:
+        d: dict[str, Any] = {}
+        if srv.id_servidor:
+            d["id_servidor"] = srv.id_servidor
+        for field in EDITABLE_FIELDS:
+            val = getattr(srv, field, None)
+            if field in CAMPOS_DATA:
+                d[field] = date_to_iso(val if isinstance(val, date) else parse_date(val))
+            else:
+                d[field] = val
+        d["ativo"] = srv.ativo
+        return d
+
+    def _dict_to_row_kwargs(self, registro: dict[str, Any]) -> dict[str, Any]:
+        kwargs: dict[str, Any] = {}
+        for col in _SERVIDOR_COLS:
+            if col not in registro and col != "ativo":
+                continue
+            val = registro.get(col)
+            if col in CAMPOS_DATA:
+                kwargs[col] = parse_date(val)
+            elif col == "ativo":
+                kwargs[col] = bool(registro.get("ativo", True))
+            elif col == "nome":
+                kwargs[col] = str(val or "").strip()
+            else:
+                kwargs[col] = val
+        if "nome" not in kwargs:
+            kwargs["nome"] = ""
+        if "ativo" not in kwargs:
+            kwargs["ativo"] = True
+        return kwargs
+
+    def _load_rows(self) -> list[ServidorRow]:
+        with session_scope() as session:
+            rows = list(session.scalars(select(ServidorRow).order_by(ServidorRow.id_servidor)).all())
+            session.expunge_all()
+            return rows
+
+    def is_read_only(self) -> bool:
+        return False
+
+    def ensure_writable(self) -> None:
+        return None
+
+    def get_all(self, apenas_ativos: bool = True) -> list[Servidor]:
+        servidores = []
+        for i, row in enumerate(self._load_rows()):
+            if not row.nome:
+                continue
+            srv = self._dict_to_servidor(self._row_to_legacy_dict(row), DATA_START_ROW + i)
+            if apenas_ativos and not srv.ativo:
+                continue
+            servidores.append(srv)
+        return servidores
+
+    def get_by_id(self, id_servidor: str) -> Servidor | None:
+        with session_scope() as session:
+            row = session.get(ServidorRow, id_servidor)
+            if row is None:
+                return None
+            data = self._row_to_legacy_dict(row)
+        return self._dict_to_servidor(data, DATA_START_ROW)
+
+    def get_by_row(self, row_index: int) -> Servidor | None:
+        idx = row_index - DATA_START_ROW
+        rows = self._load_rows()
+        if idx < 0 or idx >= len(rows):
+            return None
+        return self._dict_to_servidor(self._row_to_legacy_dict(rows[idx]), row_index)
+
+    def search(
+        self,
+        termo: str | None = None,
+        id_servidor: str | None = None,
+        cpf: str | None = None,
+        rg: str | None = None,
+        apenas_ativos: bool = True,
+    ) -> list[Servidor]:
+        results = self.get_all(apenas_ativos=apenas_ativos)
+        if id_servidor:
+            return [s for s in results if s.id_servidor and id_servidor.upper() in s.id_servidor.upper()]
+        if cpf:
+            cpf_clean = normalizar_cpf_digitos(cpf)
+            return [
+                s for s in results
+                if s.cpf and normalizar_cpf_digitos(s.cpf) == cpf_clean
+            ]
+        if rg:
+            body, dig_busca = parse_rg_completo(rg)
+            term_rg = body or re.sub(r"\D", "", str(rg).strip())
+            resultados = []
+            for s in results:
+                if not s.rg:
+                    continue
+                if str(s.rg) != term_rg:
+                    continue
+                if dig_busca and s.dig and s.dig.upper() != dig_busca.upper():
+                    continue
+                resultados.append(s)
+            return resultados
+        if termo:
+            t = termo.upper()
+            return [s for s in results if t in (s.nome or "").upper()]
+        return results
+
+    def get_listas(self) -> dict[str, list[str]]:
+        from app.services.lista_service import get_lista_service
+
+        return get_lista_service().montar_listas_formulario(servidor_service=self)
+
+    def get_next_id(self) -> str:
+        max_num = 0
+        for srv in self.get_all(apenas_ativos=False):
+            if srv.id_servidor:
+                m = re.search(r"SERV-(\d+)", srv.id_servidor)
+                if m:
+                    max_num = max(max_num, int(m.group(1)))
+        return format_servidor_id(max_num + 1)
+
+    def _apos_alteracao_dados(self) -> None:
+        """Marca Excel pendente e tenta throttle."""
+        self.backup_service.marcar_excel_pendente()
+        self.backup_service.criar_backup_excel_se_pendente()
+
+    def create(self, data: dict[str, Any]) -> Servidor:
+        self.backup_service.criar_backup_dados()
+        data = self._aplicar_formatos(data)
+        novo_id = data.get("id_servidor") or self.get_next_id()
+        registro = {k: None for k in EDITABLE_FIELDS}
+        for k in EDITABLE_FIELDS:
+            if k in data:
+                registro[k] = data.get(k)
+        registro["id_servidor"] = novo_id
+        registro["ativo"] = True
+        kwargs = self._dict_to_row_kwargs(registro)
+        with session_scope() as session:
+            session.add(ServidorRow(**kwargs))
+        self._apos_alteracao_dados()
+        logger.info(f"Servidor criado: {novo_id}")
+        srv = self.get_by_id(novo_id)
+        assert srv is not None
+        return srv
+
+    def update(self, id_servidor: str, data: dict[str, Any]) -> Servidor:
+        from app.core.constants import CAMPOS_EMERGENCIA, CAMPOS_PESSOAIS_EXTRA
+
+        self.backup_service.criar_backup_dados()
+        data = self._aplicar_formatos(data)
+        with session_scope() as session:
+            row = session.get(ServidorRow, id_servidor)
+            if row is None:
+                raise ValueError(f"Servidor não encontrado: {id_servidor}")
+            registro = self._row_to_legacy_dict(row)
+            campos_ok = set(EDITABLE_FIELDS) | set(CAMPOS_EMERGENCIA) | set(CAMPOS_PESSOAIS_EXTRA)
+            for k, v in data.items():
+                if k in campos_ok:
+                    if k in CAMPOS_DATA:
+                        registro[k] = date_to_iso(parse_date(v))
+                    else:
+                        registro[k] = v
+            for campo in (*CAMPOS_EMERGENCIA, *CAMPOS_PESSOAIS_EXTRA):
+                if campo not in registro:
+                    registro[campo] = data.get(campo)
+            kwargs = self._dict_to_row_kwargs(registro)
+            for col, val in kwargs.items():
+                if col == "id_servidor":
+                    continue
+                setattr(row, col, val)
+        self._apos_alteracao_dados()
+        srv = self.get_by_id(id_servidor)
+        assert srv is not None
+        return srv
+
+    def update_by_row(self, row_index: int, data: dict[str, Any]) -> Servidor:
+        srv = self.get_by_row(row_index)
+        if not srv or not srv.id_servidor:
+            raise ValueError(f"Linha não encontrada: {row_index}")
+        return self.update(srv.id_servidor, data)
+
+    def delete_logical(self, id_servidor: str) -> bool:
+        if self.get_by_id(id_servidor) is None:
+            return False
+        self.backup_service.criar_backup_dados()
+        with session_scope() as session:
+            row = session.get(ServidorRow, id_servidor)
+            if row is None:
+                return False
+            row.ativo = False
+        self._apos_alteracao_dados()
+        return True
+
+    def restore(self, id_servidor: str) -> bool:
+        if self.get_by_id(id_servidor) is None:
+            return False
+        self.backup_service.criar_backup_dados()
+        with session_scope() as session:
+            row = session.get(ServidorRow, id_servidor)
+            if row is None:
+                return False
+            row.ativo = True
+        self._apos_alteracao_dados()
+        return True
+
+    def importar_do_excel(self, excel_service) -> int:
+        """Importa servidores do Excel para o banco (restauração de emergência)."""
+        servidores = excel_service.get_all(apenas_ativos=False)
+        registros = []
+        for i, srv in enumerate(servidores):
+            d = self._servidor_to_dict(srv)
+            if not d.get("id_servidor"):
+                d["id_servidor"] = format_servidor_id(i + 1)
+            d["ativo"] = srv.ativo
+            registros.append(self._aplicar_formatos(d))
+        self.backup_service.criar_backup_dados()
+        with session_scope() as session:
+            session.execute(delete(ServidorRow))
+            for reg in registros:
+                session.add(ServidorRow(**self._dict_to_row_kwargs(reg)))
+        self._apos_alteracao_dados()
+        logger.info(f"Importados {len(registros)} servidores do Excel")
+        return len(registros)
+
+    def export_to_excel_bytes(self) -> bytes:
+        import io
+
+        import pandas as pd
+
+        df = pd.DataFrame([s.to_dict() for s in self.get_all(apenas_ativos=False)])
+        buffer = io.BytesIO()
+        df.to_excel(buffer, index=False, engine="openpyxl")
+        buffer.seek(0)
+        return buffer.read()
+
+
+_servidor_service: ServidorService | None = None
+
+
+def get_servidor_service() -> ServidorService:
+    global _servidor_service
+    if _servidor_service is None:
+        _servidor_service = ServidorService()
+    return _servidor_service

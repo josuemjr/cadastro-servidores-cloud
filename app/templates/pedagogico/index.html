@@ -1,0 +1,387 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, flash_messages %}
+{% block title %}Pedagógico - {{ app_name }}{% endblock %}
+{% block content %}
+{% call page_header('bi-book', 'Módulo Pedagógico', 'Turma × Disciplina × Professor') %}
+    {% if aba == 'matriz' %}
+    <a href="/pedagogico/pdf/matriz" class="btn-pdf" target="_blank"><i class="bi bi-file-pdf"></i> Exportar PDF</a>
+    {% elif aba == 'por-turma' %}
+    <a href="/pedagogico/pdf/por-turma" class="btn-pdf" target="_blank"><i class="bi bi-file-pdf"></i> Exportar PDF</a>
+    {% endif %}
+    {% if pode_editar %}
+    <form method="post" action="/pedagogico/importar-excel" class="d-inline"
+          data-confirm="Importar atribuições do cadastro Excel? Duplicatas serão ignoradas."
+          data-confirm-ok="Confirmar">
+        <button class="btn-importar"><i class="bi bi-download"></i> Importar do Cadastro</button>
+    </form>
+    {% endif %}
+{% endcall %}
+
+{{ flash_messages(msg=msg, erro=erro) }}
+
+<nav class="filter-toolbar module-tabs" aria-label="Seções do módulo pedagógico">
+    <span class="filter-toolbar-label">Seções</span>
+    <a href="?aba=matriz" class="filter-chip {% if aba == 'matriz' %}active{% endif %}">Matriz</a>
+    <a href="?aba=por-turma" class="filter-chip {% if aba == 'por-turma' %}active{% endif %}">Professores por Turma</a>
+    <a href="?aba=atribuicoes" class="filter-chip {% if aba == 'atribuicoes' %}active{% endif %}">Atribuições</a>
+    <a href="?aba=turmas" class="filter-chip {% if aba == 'turmas' %}active{% endif %}">Turmas</a>
+    <a href="?aba=disciplinas" class="filter-chip {% if aba == 'disciplinas' %}active{% endif %}">Disciplinas</a>
+</nav>
+
+{% if aba == 'matriz' %}
+{% call modulo_card() %}
+{% if matriz.turmas_registros %}
+<div class="table-responsive">
+<table class="table table-hover datatable datatable-matriz w-100">
+    <thead>
+        <tr>
+            <th class="celula-turma">Turma</th>
+            <th>Turno</th>
+            {% for d in matriz.disciplinas %}<th title="{{ d }}">{{ d }}</th>{% endfor %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for t in matriz.turmas_registros %}
+        <tr>
+            <td class="celula-turma">{{ t.nome }}</td>
+            <td>{{ t.turno or '—' }}</td>
+            {% for d in matriz.disciplinas %}
+            {% set nomes = matriz.matriz[t.id][d] %}
+            <td class="celula-professores{% if not nomes %} text-muted text-center{% endif %}">
+                {% if nomes %}
+                    {% for n in nomes %}<span class="prof-nome-linha">{{ n }}</span>{% endfor %}
+                {% else %}—{% endif %}
+            </td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<p class="text-muted text-center py-4 mb-0">Cadastre turmas e atribuições para visualizar a matriz.</p>
+{% endif %}
+{% endcall %}
+
+{% elif aba == 'por-turma' %}
+<div class="row g-3">
+    {% for grupo in por_turma %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card modulo-card h-100">
+            <div class="card-body">
+                <h5 class="card-section-title mb-3">
+                    {{ grupo.turma }}
+                    {% if grupo.turno %}<span class="badge bg-info text-dark ms-1">{{ grupo.turno }}</span>{% endif %}
+                    <span class="badge bg-primary ms-1">{{ grupo.total }} prof.</span>
+                </h5>
+                <ul class="list-group list-group-flush border-0">
+                {% for a in grupo.atribuicoes %}
+                <li class="list-group-item d-flex justify-content-between align-items-start">
+                    <div>
+                        <span class="badge bg-secondary me-1">{{ a.disciplina }}</span>
+                        <span class="prof-nome-linha d-inline-block">{{ a.professor }}</span>
+                    </div>
+                </li>
+                {% else %}
+                <li class="list-group-item text-muted">Nenhum professor atribuído</li>
+                {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-12"><p class="text-muted text-center">Nenhuma turma cadastrada.</p></div>
+    {% endfor %}
+</div>
+
+{% elif aba == 'atribuicoes' %}
+{% if pode_editar %}
+{% call modulo_card('mb-3') %}
+<h5 class="card-section-title"><i class="bi bi-plus-circle"></i> Incluir Atribuição</h5>
+<form method="post" action="/pedagogico/atribuicao/incluir" class="filter-toolbar cadastro-busca-toolbar mb-0 flex-wrap">
+    <select name="turma" class="form-select" style="width:auto;min-width:10rem;" required>
+        <option value="">Turma...</option>
+        {% for t in turmas %}
+        <option value="{{ t.id }}">{{ t.nome }}{% if t.turno %} — {{ t.turno }}{% endif %}</option>
+        {% endfor %}
+    </select>
+    <select name="disciplina" class="form-select" style="width:auto;min-width:10rem;" required>
+        <option value="">Disciplina...</option>
+        {% for d in disciplinas %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+    </select>
+    <select name="id_servidor" class="form-select search-toolbar-input" required>
+        <option value="">Professor...</option>
+        {% for doc in docentes %}
+        <option value="{{ doc.id_servidor }}">{{ doc.nome }} — {{ doc.cargo_funcao or '' }}</option>
+        {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm" {% if read_only %}disabled{% endif %}>Salvar</button>
+</form>
+{% endcall %}
+{% endif %}
+
+{% call modulo_card() %}
+<div class="table-responsive">
+<table class="table table-hover datatable w-100">
+    <thead>
+        <tr><th>Turma</th><th>Turno</th><th>Disciplina</th><th>Professor</th>{% if pode_editar %}<th>Ações</th>{% endif %}</tr>
+    </thead>
+    <tbody>
+        {% for a in atribuicoes %}
+        <tr>
+            <td>{{ a.turma }}</td>
+            <td>{{ a.turno or '—' }}</td>
+            <td>{{ a.disciplina }}</td>
+            <td>{{ a.professor }}</td>
+            {% if pode_editar %}
+            <td class="td-acoes">
+                <div class="acoes-inline" role="group" aria-label="Ações">
+                <button type="button" class="btn-table btn-table-editar" data-bs-toggle="modal" data-bs-target="#modalEditar{{ loop.index }}" title="Alterar">
+                    <i class="bi bi-pencil"></i>
+                </button>
+                <form method="post" action="/pedagogico/atribuicao/excluir/{{ a.id }}" class="d-inline"
+                      data-confirm="Excluir esta atribuição?">
+                    <button type="submit" class="btn-table btn-table-excluir" {% if read_only %}disabled{% endif %} title="Excluir"><i class="bi bi-trash"></i></button>
+                </form>
+                </div>
+            </td>
+            {% endif %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endcall %}
+
+{% for a in atribuicoes %}
+{% if pode_editar %}
+<div class="modal fade" id="modalEditar{{ loop.index }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="/pedagogico/atribuicao/alterar/{{ a.id }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">Alterar Atribuição</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label">Turma</label>
+                        <select name="turma" class="form-select" required>
+                            {% for t in turmas %}
+                            <option value="{{ t.id }}" {% if t.id == a.turma_id %}selected{% endif %}>
+                                {{ t.nome }}{% if t.turno %} — {{ t.turno }}{% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Disciplina</label>
+                        <select name="disciplina" class="form-select" required>
+                            {% for d in disciplinas %}<option value="{{ d }}" {% if d == a.disciplina %}selected{% endif %}>{{ d }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Professor</label>
+                        <select name="id_servidor" class="form-select" required>
+                            {% for doc in docentes %}
+                            <option value="{{ doc.id_servidor }}" {% if doc.id_servidor == a.id_servidor %}selected{% endif %}>{{ doc.nome }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" {% if read_only %}disabled{% endif %}>Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+
+{% elif aba == 'turmas' %}
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card modulo-card">
+            <div class="card-body">
+                <h5 class="card-section-title">Incluir Turma</h5>
+                {% if pode_editar %}
+                <form method="post" action="/pedagogico/turma/incluir">
+                    <div class="mb-2">
+                        <label class="form-label">Nome da Turma</label>
+                        <input name="turma" class="form-control" placeholder="Ex: 1ºA, 2ºB..." required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Turno</label>
+                        <select name="turno" class="form-select">
+                            <option value="">Selecione...</option>
+                            {% for turno in turnos %}<option value="{{ turno }}">{{ turno }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <button class="btn btn-primary w-100" {% if read_only %}disabled{% endif %}>Adicionar</button>
+                </form>
+                {% else %}<p class="text-muted mb-0">Sem permissão para editar.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card modulo-card">
+            <div class="card-body">
+                <h5 class="card-section-title">Turmas Cadastradas ({{ turmas|length }})</h5>
+                <div class="table-responsive">
+                <table class="table table-hover datatable mb-0 w-100">
+                    <thead>
+                        <tr><th>Turma</th><th>Turno</th>{% if pode_editar %}<th class="text-end">Ações</th>{% endif %}</tr>
+                    </thead>
+                    <tbody>
+                        {% for t in turmas %}
+                        <tr>
+                            <td>{{ t.nome }}</td>
+                            <td>{{ t.turno or '—' }}</td>
+                            {% if pode_editar %}
+                            <td class="td-acoes">
+                                <div class="acoes-inline" role="group" aria-label="Ações">
+                                <button type="button" class="btn-table btn-table-editar" data-bs-toggle="modal" data-bs-target="#modalTurma{{ loop.index }}" title="Alterar">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <form method="post" action="/pedagogico/turma/excluir" class="d-inline"
+                                      data-confirm="Excluir turma {{ t.nome }} e suas atribuições?">
+                                    <input type="hidden" name="turma_id" value="{{ t.id }}">
+                                    <button type="submit" class="btn-table btn-table-excluir" {% if read_only %}disabled{% endif %} title="Excluir"><i class="bi bi-trash"></i></button>
+                                </form>
+                                </div>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% for t in turmas %}
+{% if pode_editar %}
+<div class="modal fade" id="modalTurma{{ loop.index }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="/pedagogico/turma/alterar/{{ t.id }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">Alterar Turma</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label">Nome da Turma</label>
+                        <input name="turma" class="form-control" value="{{ t.nome }}" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Turno</label>
+                        <select name="turno" class="form-select">
+                            <option value="">Selecione...</option>
+                            {% for turno in turnos %}
+                            <option value="{{ turno }}" {% if turno == t.turno %}selected{% endif %}>{{ turno }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" {% if read_only %}disabled{% endif %}>Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+
+{% elif aba == 'disciplinas' %}
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card modulo-card">
+            <div class="card-body">
+                <h5 class="card-section-title">Incluir Disciplina</h5>
+                {% if pode_editar %}
+                <form method="post" action="/pedagogico/disciplina/incluir">
+                    <div class="input-group">
+                        <input name="disciplina" class="form-control" placeholder="Nova disciplina" required>
+                        <button class="btn btn-primary" {% if read_only %}disabled{% endif %}>Adicionar</button>
+                    </div>
+                </form>
+                {% else %}<p class="text-muted mb-0">Sem permissão para editar.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card modulo-card">
+            <div class="card-body">
+                <h5 class="card-section-title">Disciplinas ({{ disciplinas|length }})</h5>
+                <div class="table-responsive">
+                <table class="table table-hover datatable mb-0 w-100">
+                    <thead>
+                        <tr><th>Disciplina</th>{% if pode_editar %}<th class="text-end">Ações</th>{% endif %}</tr>
+                    </thead>
+                    <tbody>
+                        {% for d in disciplinas %}
+                        <tr>
+                            <td>
+                                {{ d }}
+                                {% if d in disciplinas_padrao %}
+                                <span class="badge bg-light text-muted ms-1">Padrão</span>
+                                {% endif %}
+                            </td>
+                            {% if pode_editar %}
+                            <td class="td-acoes">
+                                <div class="acoes-inline" role="group" aria-label="Ações">
+                                <button type="button" class="btn-table btn-table-editar" data-bs-toggle="modal" data-bs-target="#modalDisciplina{{ loop.index }}" title="Alterar">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <form method="post" action="/pedagogico/disciplina/excluir" class="d-inline"
+                                      data-confirm="Excluir disciplina {{ d }} e suas atribuições?">
+                                    <input type="hidden" name="disciplina" value="{{ d }}">
+                                    <button type="submit" class="btn-table btn-table-excluir" {% if read_only %}disabled{% endif %} title="Excluir"><i class="bi bi-trash"></i></button>
+                                </form>
+                                </div>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% for d in disciplinas %}
+{% if pode_editar %}
+<div class="modal fade" id="modalDisciplina{{ loop.index }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="/pedagogico/disciplina/alterar">
+                <div class="modal-header">
+                    <h5 class="modal-title">Alterar Disciplina</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="disciplina_antiga" value="{{ d }}">
+                    <label class="form-label">Nome da Disciplina</label>
+                    <input name="disciplina" class="form-control" value="{{ d }}" required>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" {% if read_only %}disabled{% endif %}>Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endblock %}

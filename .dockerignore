@@ -1,0 +1,17 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+.git/
+app/logs/
+app/backups/
+*.log
+.pytest_cache/
+.mypy_cache/
+tests/
+app/tests/
+*.md
+docs/

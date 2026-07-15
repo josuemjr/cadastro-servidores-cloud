@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, flash_messages %}
+{% block title %}Configurações - {{ app_name }}{% endblock %}
+{% block content %}
+{% call page_header('bi-gear', 'Configurações', 'Parâmetros gerais do sistema') %}{% endcall %}
+
+{{ flash_messages(msg=msg, erro=erro) }}
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <a href="/configuracoes/listas" class="text-decoration-none">
+            <div class="card modulo-card h-100">
+                <div class="card-body">
+                    <h5 class="card-section-title"><i class="bi bi-list-ul"></i> Listas de Seleção</h5>
+                    <p class="text-muted mb-0 small">
+                        Perfil, quadro, cargo, turno e demais opções dos formulários de cadastro.
+                    </p>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-6">
+        <a href="/usuarios/" class="text-decoration-none">
+            <div class="card modulo-card h-100">
+                <div class="card-body">
+                    <h5 class="card-section-title"><i class="bi bi-people"></i> Usuários</h5>
+                    <p class="text-muted mb-0 small">Gerenciar contas de acesso e perfis de permissão.</p>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+
+{% call modulo_card() %}
+<dl class="row mb-3">
+    <dt class="col-sm-3">Aplicação</dt><dd class="col-sm-9">{{ settings.app_name }} v{{ settings.app_version }}</dd>
+    <dt class="col-sm-3">Escola</dt><dd class="col-sm-9">{{ settings.school_name }}</dd>
+    <dt class="col-sm-3">Cadastro de servidores</dt><dd class="col-sm-9"><code>data/servidores.json</code></dd>
+    <dt class="col-sm-3">Listas de seleção</dt><dd class="col-sm-9"><code>data/listas.json</code></dd>
+    <dt class="col-sm-3">Retenção Backup</dt><dd class="col-sm-9">{{ settings.backup_retention_days }} dias</dd>
+    <dt class="col-sm-3">Sessão</dt><dd class="col-sm-9">{{ settings.session_expire_minutes }} minutos</dd>
+</dl>
+<form method="post" action="/configuracoes/servidores/importar-excel" class="mb-0"
+      data-confirm="RESTAURAÇÃO DE EMERGÊNCIA: isto SUBSTITUI todo o cadastro atual em servidores.json pelos dados da planilha Excel. Continuar?"
+      data-confirm-ok="Restaurar">
+    <button type="submit" class="btn-restaurar" {% if read_only %}disabled{% endif %}>
+        <i class="bi bi-exclamation-triangle"></i> Restaurar de planilha Excel (emergência)
+    </button>
+    <span class="text-muted small ms-2">Não use no dia a dia — apenas para recuperar o cadastro a partir de um backup Excel.</span>
+</form>
+{% endcall %}
+{% endblock %}

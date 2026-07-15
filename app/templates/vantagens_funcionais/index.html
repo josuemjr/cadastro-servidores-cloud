@@ -1,0 +1,641 @@
+{% extends "base.html" %}
+
+{% from "macros.html" import page_header, modulo_card, flash_messages, empty_state %}
+
+{% block title %}Vantagens Funcionais - {{ app_name }}{% endblock %}
+
+{% block content %}
+
+{% set counts = contagens if contagens is defined else {'ats': 0, 'lp': 0} %}
+
+{% set cargos = (listas.get('cargo', []) if listas is defined and listas else []) %}
+
+{% set params = parametros if parametros is defined else {'ats_anos': 5, 'lp_anos': 5, 'limiar_alerta_dias': 90} %}
+
+{% set nats = opcoes_numero_ats if opcoes_numero_ats is defined else ['1º','2º','3º','4º','5º','6º','7º','8º','9º','10º'] %}
+
+{% set edit_tipo = edit_tipo if edit_tipo is defined else none %}
+
+
+
+{% call page_header('bi-award', 'Vantagens Funcionais', 'ATS, Licença-Prêmio e previsões') %}
+
+    {% if aba in ('ats', 'lp') %}
+
+    <a href="/vantagens-funcionais/excel?aba={{ aba }}&q={{ q }}" class="btn-excel"><i class="bi bi-file-earmark-excel"></i> Exportar Excel</a>
+
+    <a href="/vantagens-funcionais/pdf?aba={{ aba }}&q={{ q }}" class="btn-pdf" target="_blank"><i class="bi bi-file-pdf"></i> Exportar PDF</a>
+
+    {% endif %}
+
+{% endcall %}
+
+
+
+{{ flash_messages(msg=msg, erro=erro) }}
+
+
+
+<nav class="filter-toolbar module-tabs" aria-label="Vantagens">
+
+    <span class="filter-toolbar-label">Módulo</span>
+
+    <a href="?aba=painel" class="filter-chip {% if aba == 'painel' %}active{% endif %}">Painel</a>
+
+    <a href="?aba=ats" class="filter-chip {% if aba == 'ats' %}active{% endif %}">ATS <span class="badge bg-secondary">{{ counts.ats }}</span></a>
+
+    <a href="?aba=lp" class="filter-chip {% if aba == 'lp' %}active{% endif %}">Licença-Prêmio <span class="badge bg-secondary">{{ counts.lp }}</span></a>
+
+    {% if 'configuracoes' in user_perms %}
+
+    <a href="?aba=parametros" class="filter-chip {% if aba == 'parametros' %}active{% endif %}">Parâmetros</a>
+
+    {% endif %}
+
+</nav>
+
+
+
+{% if aba != 'painel' and aba != 'parametros' %}
+
+<form class="filter-toolbar search-toolbar-form mb-3" method="get" action="/vantagens-funcionais/">
+
+    <input type="hidden" name="aba" value="{{ aba }}">
+
+    <span class="filter-toolbar-label"><i class="bi bi-search"></i></span>
+
+    <input name="q" class="form-control search-toolbar-input" placeholder="Nome ou CPF..." value="{{ q }}">
+
+    <button type="submit" class="btn btn-primary btn-sm">Buscar</button>
+
+    {% if q %}<a href="?aba={{ aba }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-x-lg"></i></a>{% endif %}
+
+</form>
+
+{% endif %}
+
+
+
+{# ── Painel ── #}
+
+{% if aba == 'painel' and painel %}
+
+{% set ind = painel.indicadores %}
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-xl-2">
+        <div class="card h-100"><div class="card-body py-3">
+            <div class="text-muted small">Total ATS</div>
+            <div class="fs-3">{{ ind.total_ats }}</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-xl-2">
+        <div class="card h-100"><div class="card-body py-3">
+            <div class="text-muted small">ATS em andamento</div>
+            <div class="fs-3">{{ ind.ats_em_andamento }}</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-xl-2">
+        <div class="card h-100"><div class="card-body py-3">
+            <div class="text-muted small">ATS a vencer</div>
+            <div class="fs-3">{{ ind.ats_a_vencer }}</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-xl-2">
+        <div class="card h-100"><div class="card-body py-3">
+            <div class="text-muted small">ATS vencidos</div>
+            <div class="fs-3 {% if ind.ats_vencidos %}text-danger{% endif %}">{{ ind.ats_vencidos }}</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-xl-2">
+        <div class="card h-100"><div class="card-body py-3">
+            <div class="text-muted small">Total LP</div>
+            <div class="fs-3">{{ ind.total_lp }}</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-xl-2">
+        <div class="card h-100"><div class="card-body py-3">
+            <div class="text-muted small">LP a vencer / adquiridas</div>
+            <div class="fs-3">{{ ind.lp_a_vencer }} <span class="fs-6 text-muted">/ {{ ind.lp_adquiridas }}</span></div>
+        </div></div>
+    </div>
+</div>
+
+{% if ind.total_ats == 0 and ind.total_lp == 0 %}
+{% call modulo_card('mb-3') %}
+<div class="text-center py-4">
+    <p class="mb-2">O painel consolida as previsões dos registros de ATS e Licença-Prêmio.</p>
+    <p class="text-muted small mb-3">Ainda não há cadastros neste módulo. Inclua na aba correspondente para ver indicadores e alertas de 30/60/90 dias.</p>
+    <a href="?aba=ats" class="btn btn-primary btn-sm me-2"><i class="bi bi-plus-lg"></i> Incluir ATS</a>
+    <a href="?aba=lp" class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg"></i> Incluir Licença-Prêmio</a>
+</div>
+{% endcall %}
+{% else %}
+
+{% if ind.ats_vencidos %}
+{% call modulo_card('mb-3') %}
+<h5 class="card-section-title text-danger">ATS vencidos</h5>
+<div class="table-responsive">
+<table class="table table-sm table-hover mb-0">
+    <thead><tr><th>Nome</th><th>Próximo ATS</th><th>Dias</th><th>Situação</th></tr></thead>
+    <tbody>
+    {% for x in painel.ats_vencidos_lista %}
+        <tr><td>{{ x.nome }}</td><td>{{ x.proxima_prevista | fmt_data }}</td><td>{{ x.dias_restantes }}</td><td>{{ x.situacao }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endcall %}
+{% endif %}
+
+{% call modulo_card('mb-3') %}
+<h5 class="card-section-title">ATS próximos do vencimento</h5>
+<p class="text-muted small mb-2">30 dias: {{ painel.ats_30|length }} · 60 dias: {{ painel.ats_60|length }} · 90 dias: {{ painel.ats_90|length }}{% if ind.ats_em_andamento %} · em andamento (fora do alerta): {{ ind.ats_em_andamento }}{% endif %}</p>
+<div class="table-responsive">
+<table class="table table-sm table-hover mb-0">
+    <thead><tr><th>Nome</th><th>Próximo ATS</th><th>Dias</th><th>Situação</th></tr></thead>
+    <tbody>
+    {% for x in painel.ats_90 %}
+        <tr><td>{{ x.nome }}</td><td>{{ x.proxima_prevista | fmt_data }}</td><td>{{ x.dias_restantes }}</td><td>{{ x.situacao }}</td></tr>
+    {% else %}
+        <tr><td colspan="4" class="text-muted text-center">
+            {% if ind.total_ats == 0 %}
+            Nenhum ATS cadastrado. <a href="?aba=ats">Incluir ATS</a>
+            {% elif ind.ats_em_andamento %}
+            Nenhum no horizonte de 90 dias — {{ ind.ats_em_andamento }} registro(s) em andamento (ciclo ainda longe do alerta).
+            {% else %}
+            Nenhum ATS no horizonte de 90 dias.
+            {% endif %}
+        </td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endcall %}
+
+{% if ind.lp_adquiridas %}
+{% call modulo_card('mb-3') %}
+<h5 class="card-section-title">LP adquiridas</h5>
+<div class="table-responsive">
+<table class="table table-sm table-hover mb-0">
+    <thead><tr><th>Nome</th><th>Próxima LP</th><th>Dias</th><th>Situação</th></tr></thead>
+    <tbody>
+    {% for x in painel.lp_adquiridas_lista %}
+        <tr><td>{{ x.nome }}</td><td>{{ x.proxima_prevista | fmt_data }}</td><td>{{ x.dias_restantes }}</td><td>{{ x.situacao }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endcall %}
+{% endif %}
+
+{% call modulo_card('mb-3') %}
+<h5 class="card-section-title">LP próximas da aquisição</h5>
+<p class="text-muted small mb-2">30 dias: {{ painel.lp_30|length }} · 60 dias: {{ painel.lp_60|length }} · 90 dias: {{ painel.lp_90|length }}{% if ind.lp_em_andamento %} · em andamento (fora do alerta): {{ ind.lp_em_andamento }}{% endif %}</p>
+<div class="table-responsive">
+<table class="table table-sm table-hover mb-0">
+    <thead><tr><th>Nome</th><th>Próxima LP</th><th>Dias</th><th>Situação</th></tr></thead>
+    <tbody>
+    {% for x in painel.lp_90 %}
+        <tr><td>{{ x.nome }}</td><td>{{ x.proxima_prevista | fmt_data }}</td><td>{{ x.dias_restantes }}</td><td>{{ x.situacao }}</td></tr>
+    {% else %}
+        <tr><td colspan="4" class="text-muted text-center">
+            {% if ind.total_lp == 0 %}
+            Nenhuma LP cadastrada. <a href="?aba=lp">Incluir Licença-Prêmio</a>
+            {% elif ind.lp_em_andamento %}
+            Nenhuma no horizonte de 90 dias — {{ ind.lp_em_andamento }} registro(s) em andamento (ciclo ainda longe do alerta).
+            {% else %}
+            Nenhuma LP no horizonte de 90 dias.
+            {% endif %}
+        </td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endcall %}
+
+{% endif %}
+
+{% if historicos %}
+
+{% call modulo_card() %}
+
+<h5 class="card-section-title">Últimos ajustes de previsão</h5>
+
+<div class="table-responsive">
+
+<table class="table table-sm mb-0">
+
+    <thead><tr><th>Quando</th><th>Tipo</th><th>Anterior</th><th>Nova</th><th>Motivo</th></tr></thead>
+
+    <tbody>
+
+    {% for h in historicos[:10] %}
+
+    <tr>
+
+        <td class="text-nowrap">{{ h.em }}</td>
+
+        <td>{{ h.tipo }}</td>
+
+        <td>{{ h.previsao_anterior | fmt_data }}</td>
+
+        <td>{{ h.previsao_nova | fmt_data }}</td>
+
+        <td>{{ h.motivo }}</td>
+
+    </tr>
+
+    {% endfor %}
+
+    </tbody>
+
+</table>
+
+</div>
+
+{% endcall %}
+
+{% endif %}
+
+{% endif %}
+
+
+
+{# ── Parâmetros ── #}
+
+{% if aba == 'parametros' and 'configuracoes' in user_perms %}
+
+{% call modulo_card() %}
+
+<h5 class="card-section-title">Parametrização legal</h5>
+
+<p class="text-muted small">Altere os prazos sem mudar o código. Valores padrão ilustrativos ({{ params.ats_anos }} anos ATS / {{ params.lp_anos }} anos LP) — confirme com a legislação aplicável.</p>
+
+<form method="post" action="/vantagens-funcionais/parametros" class="row g-3">
+
+    <div class="col-md-3">
+
+        <label class="form-label">Anos para ATS *</label>
+
+        <input type="number" min="1" max="50" name="ats_anos" class="form-control" required value="{{ params.ats_anos }}">
+
+    </div>
+
+    <div class="col-md-3">
+
+        <label class="form-label">Anos para LP *</label>
+
+        <input type="number" min="1" max="50" name="lp_anos" class="form-control" required value="{{ params.lp_anos }}">
+
+    </div>
+
+    <div class="col-md-3">
+
+        <label class="form-label">Alerta (dias) *</label>
+
+        <input type="number" min="1" max="365" name="limiar_alerta_dias" class="form-control" required value="{{ params.limiar_alerta_dias }}">
+
+    </div>
+
+    <div class="col-12">
+
+        <button type="submit" class="btn btn-primary">Salvar e recalcular</button>
+
+    </div>
+
+</form>
+
+{% endcall %}
+
+{% endif %}
+
+
+
+{# ── ATS ── #}
+
+{% if aba == 'ats' %}
+
+{% if pode_editar %}
+
+{% call modulo_card('mb-3') %}
+
+<h5 class="card-section-title">{% if editando and edit_tipo == 'ats' %}Alterar ATS{% else %}Cadastrar ATS{% endif %}</h5>
+
+<form method="post" action="{% if editando and edit_tipo == 'ats' %}/vantagens-funcionais/alterar/ats/{{ editando.id }}{% else %}/vantagens-funcionais/incluir/ats{% endif %}">
+
+    <div class="row g-3">
+
+        <div class="col-md-5"><label class="form-label">Nome *</label><input name="nome" class="form-control" required value="{{ editando.nome if editando and edit_tipo == 'ats' else '' }}"></div>
+
+        <div class="col-md-3"><label class="form-label">CPF *</label><input name="cpf" class="form-control js-cpf" required maxlength="14" value="{{ editando.cpf if editando and edit_tipo == 'ats' else '' }}"></div>
+
+        <div class="col-md-2">
+
+            <label class="form-label">Nº ATS *</label>
+
+            <select name="numero_ats" class="form-select" required>
+
+                <option value="">Selecione</option>
+
+                {% for n in nats %}
+
+                <option value="{{ n }}" {% if editando and edit_tipo == 'ats' and editando.numero_ats == n %}selected{% endif %}>{{ n }}</option>
+
+                {% endfor %}
+
+            </select>
+
+        </div>
+
+        <div class="col-md-4">
+
+            <label class="form-label">Cargo/Função *</label>
+
+            <select name="cargo_funcao" class="form-select" required>
+
+                <option value="">Selecione</option>
+
+                {% if editando and edit_tipo == 'ats' and editando.cargo_funcao and editando.cargo_funcao not in cargos %}
+
+                <option value="{{ editando.cargo_funcao }}" selected>{{ editando.cargo_funcao }}</option>
+
+                {% endif %}
+
+                {% for v in cargos %}<option value="{{ v }}" {% if editando and edit_tipo == 'ats' and editando.cargo_funcao == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+
+            </select>
+
+        </div>
+
+        <div class="col-md-3"><label class="form-label">Data do último ATS *</label><input type="date" name="data_ultimo_ats" class="form-control" required value="{{ editando.data_ultimo_ats | fmt_data_input if editando and edit_tipo == 'ats' else '' }}"></div>
+
+        <div class="col-md-5"><label class="form-label">Observações</label><input name="observacoes" class="form-control" value="{{ editando.observacoes if editando and edit_tipo == 'ats' else '' }}"></div>
+
+        <div class="col-12 d-flex gap-2">
+
+            <button class="btn btn-primary" type="submit">Salvar</button>
+
+            {% if editando and edit_tipo == 'ats' %}<a href="?aba=ats" class="btn btn-outline-secondary">Cancelar</a>{% endif %}
+
+        </div>
+
+    </div>
+
+</form>
+
+{% endcall %}
+
+{% endif %}
+
+{% call modulo_card() %}
+
+<h5 class="card-section-title">Registros ATS <span class="badge bg-primary">{{ itens_ats|length }}</span></h5>
+
+<p class="text-muted small">Ciclo parametrizado: {{ params.ats_anos }} ano(s).</p>
+
+<div class="table-responsive">
+
+<table class="table table-hover datatable table-consulta-nowrap mb-0">
+
+    <thead><tr><th>Nome</th><th>CPF</th><th>Nº</th><th>Último</th><th>Próximo</th><th>Dias</th><th>Situação</th>{% if pode_editar or pode_excluir %}<th></th>{% endif %}</tr></thead>
+
+    <tbody>
+
+    {% for x in itens_ats %}
+
+    <tr>
+
+        <td>{{ x.nome }}</td><td>{{ x.cpf }}</td><td>{{ x.numero_ats }}</td>
+
+        <td>{{ x.data_ultimo_ats | fmt_data }}</td><td>{{ x.proxima_prevista | fmt_data }}</td>
+
+        <td>{{ x.dias_restantes if x.dias_restantes is not none else '—' }}</td>
+
+        <td>{{ x.situacao }}</td>
+
+        {% if pode_editar or pode_excluir %}
+
+        <td class="td-acoes">
+            <div class="acoes-inline" role="group" aria-label="Ações">
+            {% if pode_editar %}<a class="btn-table btn-table-editar" href="/vantagens-funcionais/alterar/ats/{{ x.id }}" title="Alterar"><i class="bi bi-pencil"></i></a>{% endif %}
+            {% if pode_excluir %}
+            <form class="d-inline" method="post" action="/vantagens-funcionais/excluir/ats"
+                  data-confirm="Excluir ATS?">
+                <input type="hidden" name="id_reg" value="{{ x.id }}"><button type="submit" class="btn-table btn-table-excluir" title="Excluir"><i class="bi bi-trash"></i></button>
+            </form>
+            {% endif %}
+            </div>
+        </td>
+
+        {% endif %}
+
+    </tr>
+
+    {% else %}
+    <tr>
+        <td colspan="8">
+            {{ empty_state(
+                'Nenhum ATS cadastrado.',
+                cta_href=('?aba=ats' if pode_editar else ''),
+                cta_label=('Incluir ATS' if pode_editar else ''),
+                icon='bi-award'
+            ) }}
+        </td>
+    </tr>
+    {% endfor %}
+
+    </tbody>
+
+</table>
+
+</div>
+
+{% endcall %}
+
+{% endif %}
+
+
+
+{# ── LP ── #}
+
+{% if aba == 'lp' %}
+
+{% if pode_editar %}
+
+{% call modulo_card('mb-3') %}
+
+<h5 class="card-section-title">{% if editando and edit_tipo == 'lp' %}Alterar LP{% else %}Cadastrar Licença-Prêmio{% endif %}</h5>
+
+<form method="post" action="{% if editando and edit_tipo == 'lp' %}/vantagens-funcionais/alterar/lp/{{ editando.id }}{% else %}/vantagens-funcionais/incluir/lp{% endif %}">
+
+    <div class="row g-3">
+
+        <div class="col-md-5"><label class="form-label">Nome *</label><input name="nome" class="form-control" required value="{{ editando.nome if editando and edit_tipo == 'lp' else '' }}"></div>
+
+        <div class="col-md-3"><label class="form-label">CPF *</label><input name="cpf" class="form-control js-cpf" required maxlength="14" value="{{ editando.cpf if editando and edit_tipo == 'lp' else '' }}"></div>
+
+        <div class="col-md-2"><label class="form-label">Nº LP *</label><input name="numero_lp" class="form-control" required value="{{ editando.numero_lp if editando and edit_tipo == 'lp' else '' }}"></div>
+
+        <div class="col-md-4">
+
+            <label class="form-label">Cargo/Função *</label>
+
+            <select name="cargo_funcao" class="form-select" required>
+
+                <option value="">Selecione</option>
+
+                {% if editando and edit_tipo == 'lp' and editando.cargo_funcao and editando.cargo_funcao not in cargos %}
+
+                <option value="{{ editando.cargo_funcao }}" selected>{{ editando.cargo_funcao }}</option>
+
+                {% endif %}
+
+                {% for v in cargos %}<option value="{{ v }}" {% if editando and edit_tipo == 'lp' and editando.cargo_funcao == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+
+            </select>
+
+        </div>
+
+        <div class="col-md-3">
+
+            <label class="form-label">Última LP adquirida — início *</label>
+
+            <input type="date" name="data_ultima_lp_inicio" class="form-control" required
+
+                   value="{{ (editando.data_ultima_lp_inicio or editando.data_ultima_lp) | fmt_data_input if editando and edit_tipo == 'lp' else '' }}">
+
+        </div>
+
+        <div class="col-md-3">
+
+            <label class="form-label">Última LP adquirida — término *</label>
+
+            <input type="date" name="data_ultima_lp_fim" class="form-control" required
+
+                   value="{{ (editando.data_ultima_lp_fim or editando.data_ultima_lp) | fmt_data_input if editando and edit_tipo == 'lp' else '' }}">
+
+        </div>
+
+        <div class="col-md-6"><label class="form-label">Observações</label><input name="observacoes" class="form-control" value="{{ editando.observacoes if editando and edit_tipo == 'lp' else '' }}"></div>
+
+        <div class="col-12 d-flex gap-2">
+
+            <button class="btn btn-primary" type="submit">Salvar</button>
+
+            {% if editando and edit_tipo == 'lp' %}<a href="?aba=lp" class="btn btn-outline-secondary">Cancelar</a>{% endif %}
+
+        </div>
+
+    </div>
+
+</form>
+
+{% endcall %}
+
+{% endif %}
+
+{% call modulo_card() %}
+
+<h5 class="card-section-title">Registros LP <span class="badge bg-primary">{{ itens_lp|length }}</span></h5>
+
+<p class="text-muted small">Ciclo parametrizado: {{ params.lp_anos }} ano(s). A próxima previsão usa a data de <strong>término</strong> do período.</p>
+
+<div class="table-responsive">
+
+<table class="table table-hover datatable table-consulta-nowrap mb-0">
+
+    <thead><tr><th>Nome</th><th>CPF</th><th>Período (última LP)</th><th>Próxima</th><th>Dias</th><th>Situação</th>{% if pode_editar or pode_excluir %}<th></th>{% endif %}</tr></thead>
+
+    <tbody>
+
+    {% for x in itens_lp %}
+
+    <tr>
+
+        <td>{{ x.nome }}</td><td>{{ x.cpf }}</td>
+
+        <td>{{ x.periodo_lp }}</td><td>{{ x.proxima_prevista | fmt_data }}</td>
+
+        <td>{{ x.dias_restantes if x.dias_restantes is not none else '—' }}</td>
+
+        <td>{{ x.situacao }}</td>
+
+        {% if pode_editar or pode_excluir %}
+
+        <td class="td-acoes">
+            <div class="acoes-inline" role="group" aria-label="Ações">
+            {% if pode_editar %}<a class="btn-table btn-table-editar" href="/vantagens-funcionais/alterar/lp/{{ x.id }}" title="Alterar"><i class="bi bi-pencil"></i></a>{% endif %}
+            {% if pode_excluir %}
+            <form class="d-inline" method="post" action="/vantagens-funcionais/excluir/lp"
+                  data-confirm="Excluir LP?">
+                <input type="hidden" name="id_reg" value="{{ x.id }}"><button type="submit" class="btn-table btn-table-excluir" title="Excluir"><i class="bi bi-trash"></i></button>
+            </form>
+            {% endif %}
+            </div>
+        </td>
+
+        {% endif %}
+
+    </tr>
+
+    {% else %}
+    <tr>
+        <td colspan="7">
+            {{ empty_state(
+                'Nenhuma LP cadastrada.',
+                cta_href=('?aba=lp' if pode_editar else ''),
+                cta_label=('Incluir LP' if pode_editar else ''),
+                icon='bi-award'
+            ) }}
+        </td>
+    </tr>
+    {% endfor %}
+
+    </tbody>
+
+</table>
+
+</div>
+
+{% endcall %}
+
+{% endif %}
+
+
+
+{% endblock %}
+
+
+
+{% block extra_js %}
+
+<script>
+
+(function () {
+
+    document.querySelectorAll('.js-cpf').forEach(function (input) {
+
+        input.addEventListener('input', function () {
+
+            var d = this.value.replace(/\D/g, '').slice(0, 11);
+
+            if (d.length > 9) this.value = d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9);
+
+            else if (d.length > 6) this.value = d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6);
+
+            else if (d.length > 3) this.value = d.slice(0,3)+'.'+d.slice(3);
+
+            else this.value = d;
+
+        });
+
+    });
+
+})();
+
+</script>
+
+{% endblock %}
+
+

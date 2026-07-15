@@ -1,0 +1,127 @@
+{% macro flash_messages(msg='', erro='', info='', warning='') %}
+{% if msg %}
+<div class="alert alert-success alert-dismissible fade show" role="alert">
+    {{ msg }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+</div>
+{% endif %}
+{% if erro %}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    {{ erro }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+</div>
+{% endif %}
+{% if info %}
+<div class="alert alert-info alert-dismissible fade show" role="alert">
+    {{ info }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+</div>
+{% endif %}
+{% if warning %}
+<div class="alert alert-warning alert-dismissible fade show" role="alert">
+    {{ warning }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro empty_state(message, cta_href='', cta_label='', icon='bi-inbox', hint='') %}
+<div class="empty-state text-center py-4 px-3">
+    <div class="empty-state-icon mb-2" aria-hidden="true"><i class="bi {{ icon }}"></i></div>
+    <p class="empty-state-msg mb-2">{{ message }}</p>
+    {% if hint %}<p class="text-muted small mb-3">{{ hint }}</p>{% endif %}
+    {% if cta_href and cta_label %}
+    <a href="{{ cta_href }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> {{ cta_label }}</a>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% macro breadcrumb(items) %}
+{# items: lista de dicts {label, url?} — só o último fica ativo #}
+<nav class="app-breadcrumb mb-2" aria-label="Navegação">
+    <ol class="breadcrumb mb-0">
+        {% for item in items %}
+        <li class="breadcrumb-item{% if loop.last %} active{% endif %}"{% if loop.last %} aria-current="page"{% endif %}>
+            {% if not loop.last and item.url %}<a href="{{ item.url }}">{{ item.label }}</a>{% else %}{{ item.label }}{% endif %}
+        </li>
+        {% endfor %}
+    </ol>
+</nav>
+{% endmacro %}
+
+{% macro page_header(icon, title, subtitle='') %}
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+        <h1><i class="bi {{ icon }}"></i> {{ title }}</h1>
+        {% if subtitle %}<p class="text-muted mb-0">{{ subtitle }}</p>{% endif %}
+    </div>
+    {% if caller %}
+    <div class="page-header-actions d-flex flex-wrap gap-2 align-items-center">
+        {{ caller() }}
+    </div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% macro modulo_card(extra_class='') %}
+<div class="card modulo-card {{ extra_class }}">
+    <div class="card-body">
+        {{ caller() }}
+    </div>
+</div>
+{% endmacro %}
+
+{% macro search_toolbar(action, placeholder, value='', show_clear=false, clear_url='') %}
+<form class="filter-toolbar search-toolbar-form mb-3" method="get" action="{{ action }}">
+    <span class="filter-toolbar-label"><i class="bi bi-search"></i> Buscar</span>
+    <input name="q" class="form-control search-toolbar-input" placeholder="{{ placeholder }}" value="{{ value }}">
+    {% if show_clear and clear_url %}
+    <a href="{{ clear_url }}" class="btn btn-outline-secondary btn-sm" title="Limpar"><i class="bi bi-x-lg"></i></a>
+    {% endif %}
+    <button type="submit" class="btn btn-primary btn-sm">Buscar</button>
+</form>
+{% endmacro %}
+
+{% macro tabela_modulo(dados, colunas, tabela_class='') %}
+<table class="table table-hover datatable tabela-modulo w-100 {{ tabela_class }}">
+    <thead>
+        <tr>
+            {% for field, label in colunas %}
+            <th class="th-{{ field }}">{{ label }}</th>
+            {% endfor %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in dados %}
+        <tr>
+            {% for field, _ in colunas %}
+            {% set valor = row.get(field, '') %}
+            <td class="td-{{ field }}{% if not valor %} td-vazio{% endif %}">{{ valor | fmt_valor(field) if valor else '—' }}</td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endmacro %}
+
+{% macro tabela_relatorio(dados, colunas, tabela_class='') %}
+<table class="table table-hover datatable tabela-dados {{ tabela_class }}">
+    <thead>
+        <tr>
+            {% for field, label in colunas %}
+            <th class="th-{{ field }}">{{ label }}</th>
+            {% endfor %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in dados %}
+        <tr>
+            {% for field, _ in colunas %}
+            {% set valor = row.get(field, '') %}
+            <td class="td-{{ field }}{% if not valor %} td-vazio{% endif %}">{{ valor | fmt_valor(field) if valor else '—' }}</td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endmacro %}

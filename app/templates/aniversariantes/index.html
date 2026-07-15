@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card %}
+{% block title %}Aniversariantes - {{ app_name }}{% endblock %}
+{% block content %}
+{% call page_header('bi-gift', 'Aniversariantes') %}
+    <a href="/aniversariantes/pdf?mes={{ mes_selecionado }}" class="btn-pdf" target="_blank"><i class="bi bi-file-pdf"></i> Exportar PDF</a>
+{% endcall %}
+
+<nav class="filter-toolbar" aria-label="Filtrar por mês">
+    <span class="filter-toolbar-label">Período</span>
+    <a href="?mes=0" class="filter-chip {% if mes_selecionado == 0 %}active{% endif %}">Mês Atual</a>
+    <a href="?mes=-1" class="filter-chip {% if mes_selecionado == -1 %}active{% endif %}">Todos</a>
+    <span class="filter-divider" aria-hidden="true"></span>
+    {% for i in range(1, 13) %}
+    <a href="?mes={{ i }}" class="filter-chip filter-chip-month {% if mes_selecionado == i %}active{% endif %}">{{ meses[i-1] }}</a>
+    {% endfor %}
+</nav>
+
+{% call modulo_card() %}
+<table class="table table-hover datatable">
+    <thead>
+        <tr>
+            <th>Dia</th><th>Mês</th><th>Nome</th><th>Cargo</th>
+            <th>Idade Atual</th><th>Completará</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for d in dados %}
+        <tr>
+            <td>{{ d.dia }}</td>
+            <td>{{ d.mes }}</td>
+            <td>{{ d.nome }}</td>
+            <td>{{ d.cargo_funcao }}</td>
+            <td>{{ d.idade_atual }}</td>
+            <td>{{ d.idade_completar }} <span class="text-muted">em {{ d.ano_completar }}</span></td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endcall %}
+{% endblock %}

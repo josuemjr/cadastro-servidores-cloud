@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, flash_messages, breadcrumb %}
+{% block title %}Exclusão - {{ app_name }}{% endblock %}
+{% block content %}
+{{ breadcrumb([
+    {'label': 'Cadastro', 'url': '/cadastro/'},
+    {'label': 'Excluir', 'url': ''},
+]) }}
+{% call page_header('bi-person-x', 'Exclusão Lógica', 'O registro será marcado como INATIVO (histórico preservado)') %}
+    <a href="/cadastro/" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Voltar ao Cadastro</a>
+{% endcall %}
+{% if request.query_params.get('ok') %}
+{{ flash_messages(msg='Servidor excluído logicamente com sucesso.') }}
+{% endif %}
+{% call modulo_card() %}
+<p class="text-muted">Informe o ID do servidor, ou use o ícone de lixeira na <a href="/cadastro/">lista do Cadastro</a>:</p>
+<form method="post" action="/cadastro/excluir/SERV-0000" id="formExcluir" class="filter-toolbar cadastro-busca-toolbar mb-0"
+      data-confirm="Confirmar exclusão lógica? O histórico será preservado."
+      onsubmit="this.action='/cadastro/excluir/'+document.getElementById('idExcluir').value;">
+    <input id="idExcluir" class="form-control search-toolbar-input" placeholder="ID Servidor (ex: SERV-0001)" required pattern="SERV-\d+">
+    <button type="submit" class="btn-excluir btn-excluir-sm"><i class="bi bi-trash"></i> Excluir</button>
+</form>
+{% endcall %}
+{% endblock %}

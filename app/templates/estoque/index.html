@@ -1,0 +1,431 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, flash_messages, empty_state %}
+{% block title %}Controle de Estoque - {{ app_name }}{% endblock %}
+{% block content %}
+{% set counts = contagens if contagens is defined else {'total': 0, 'alertas': 0, 'alertas_maximo': 0} %}
+{% set aba = aba if aba is defined else 'itens' %}
+
+{% call page_header('bi-box-seam', 'Controle de Estoque', 'Materiais de consumo, merenda e bens permanentes da unidade') %}
+    <a href="/estoque/pdf-itens?q={{ q|urlencode }}&tipo_item={{ tipo_item|urlencode }}&categoria_id={{ categoria_id|urlencode }}{% if so_alerta %}&so_alerta=1{% endif %}"
+       class="btn-pdf" target="_blank" title="Exporta o inventário com os filtros atuais">
+        <i class="bi bi-file-pdf"></i> Exportar PDF
+    </a>
+{% endcall %}
+
+{{ flash_messages(msg=msg, erro=erro) }}
+
+{% if (alertas and alertas > 0) or (alertas_maximo and alertas_maximo > 0) %}
+<div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
+    <i class="bi bi-exclamation-triangle-fill"></i>
+    <div>
+        {% if alertas %}<strong>{{ alertas }}</strong> item(ns) no mínimo ou abaixo.{% endif %}
+        {% if alertas_maximo %} <strong>{{ alertas_maximo }}</strong> acima do máximo.{% endif %}
+        {% if not so_alerta %}
+        <a href="?aba=itens&so_alerta=1{% if q %}&q={{ q|urlencode }}{% endif %}" class="alert-link ms-1">Ver alertas</a>
+        {% else %}
+        <a href="?aba=itens{% if q %}&q={{ q|urlencode }}{% endif %}" class="alert-link ms-1">Ver todos</a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<nav class="filter-toolbar module-tabs mb-3" aria-label="Estoque">
+    <span class="filter-toolbar-label">Módulo</span>
+    <a href="?aba=itens" class="filter-chip {% if aba == 'itens' %}active{% endif %}">Itens <span class="badge bg-secondary">{{ counts.total }}</span></a>
+    <a href="?aba=movimentos" class="filter-chip {% if aba == 'movimentos' %}active{% endif %}">Movimentações</a>
+    <a href="?aba=fornecedores" class="filter-chip {% if aba == 'fornecedores' %}active{% endif %}">Fornecedores</a>
+</nav>
+
+{% if aba == 'itens' %}
+{% if pode_editar %}
+{% call modulo_card('mb-3') %}
+<h5 class="card-section-title">{% if editando %}Alterar item{% else %}Cadastrar item{% endif %}</h5>
+<form method="post" action="{% if editando %}/estoque/alterar/{{ editando.id }}{% else %}/estoque/incluir{% endif %}">
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label class="form-label">Nome *</label>
+            <input name="nome" class="form-control" required maxlength="255" value="{{ editando.nome if editando else '' }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Código interno *</label>
+            <input name="sku" class="form-control" required maxlength="64" value="{{ editando.sku if editando else '' }}" placeholder="Ex.: LIM-001">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Código de barras</label>
+            <input name="codigo_barras" class="form-control" maxlength="64" value="{{ editando.codigo_barras if editando and editando.codigo_barras else '' }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Tipo *</label>
+            <select name="tipo_item" class="form-select" required>
+                {% for t in tipos_item %}
+                <option value="{{ t }}" {% if editando and editando.tipo_item == t %}selected{% elif not editando and t == 'consumo' %}selected{% endif %}>{{ tipos_label.get(t, t) }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Categoria</label>
+            <select name="categoria_id" class="form-select">
+                <option value="">—</option>
+                {% for c in categorias %}
+                <option value="{{ c.id }}" {% if editando and editando.categoria_id == c.id %}selected{% endif %}>{{ c.nome }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-12">
+            <label class="form-label">Descrição</label>
+            <input name="descricao" class="form-control" maxlength="500" value="{{ editando.descricao if editando and editando.descricao else '' }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Unidade</label>
+            <select name="unidade_medida" class="form-select">
+                {% for u in unidades %}
+                <option value="{{ u }}" {% if editando and editando.unidade_medida == u %}selected{% elif not editando and u == 'Unidade' %}selected{% endif %}>{{ u }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% if not editando %}
+        <div class="col-md-2">
+            <label class="form-label">Qtd. inicial</label>
+            <input type="number" min="0" step="1" name="quantidade_atual" class="form-control" value="0">
+        </div>
+        {% endif %}
+        <div class="col-md-2">
+            <label class="form-label">Estoque mínimo *</label>
+            <input type="number" min="0" step="1" name="quantidade_minima" class="form-control" required value="{{ editando.quantidade_minima if editando else 0 }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Estoque máximo</label>
+            <input type="number" min="0" step="1" name="estoque_maximo" class="form-control" value="{{ editando.estoque_maximo if editando else 0 }}" title="0 = sem limite">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Localização física</label>
+            <input name="localizacao_fisica" class="form-control" value="{{ editando.localizacao_fisica if editando and editando.localizacao_fisica else '' }}" placeholder="Ex.: Almoxarifado A / Prateleira 2">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Lote</label>
+            <input name="lote" class="form-control" value="{{ editando.lote if editando and editando.lote else '' }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Fabricação</label>
+            <input type="date" name="data_fabricacao" class="form-control" value="{{ editando.data_fabricacao if editando and editando.data_fabricacao else '' }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Validade</label>
+            <input type="date" name="data_validade" class="form-control" value="{{ editando.data_validade if editando and editando.data_validade else '' }}">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Fornecedor</label>
+            <select name="fornecedor_id" class="form-select">
+                <option value="">—</option>
+                {% for f in fornecedores %}
+                <option value="{{ f.id }}" {% if editando and editando.fornecedor_id == f.id %}selected{% endif %}>{{ f.nome }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Origem do recurso</label>
+            <select name="origem_recurso" class="form-select">
+                <option value="">—</option>
+                {% for o in origens %}
+                <option value="{{ o }}" {% if editando and editando.origem_recurso == o %}selected{% endif %}>{{ o }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Preço de custo</label>
+            <input name="preco_custo" class="form-control" value="{{ '%.2f'|format(editando.preco_custo) if editando else '0,00' }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">Preço de venda</label>
+            <input name="preco_venda" class="form-control" value="{{ '%.2f'|format(editando.preco_venda) if editando else '0,00' }}">
+        </div>
+        <div class="col-12 d-flex gap-2">
+            <button class="btn btn-primary" type="submit">Salvar</button>
+            {% if editando %}<a href="/estoque/?aba=itens" class="btn btn-outline-secondary">Cancelar</a>{% endif %}
+        </div>
+        {% if editando %}
+        <div class="col-12"><p class="form-text mb-0">Saldo só muda por <strong>Entrada</strong> ou <strong>Saída</strong> na tabela.</p></div>
+        {% endif %}
+    </div>
+</form>
+{% endcall %}
+{% endif %}
+
+{% call modulo_card() %}
+<form class="filter-toolbar search-toolbar-form mb-3" method="get">
+    <input type="hidden" name="aba" value="itens">
+    <input name="q" class="form-control search-toolbar-input" placeholder="Nome, código, barras ou local..." value="{{ q }}">
+    <select name="tipo_item" class="form-select" style="max-width:10rem">
+        <option value="">Todos os tipos</option>
+        {% for t in tipos_item %}
+        <option value="{{ t }}" {% if tipo_item == t %}selected{% endif %}>{{ tipos_label.get(t, t) }}</option>
+        {% endfor %}
+    </select>
+    <select name="categoria_id" class="form-select" style="max-width:10rem">
+        <option value="">Todas categorias</option>
+        {% for c in categorias %}
+        <option value="{{ c.id }}" {% if categoria_id == c.id %}selected{% endif %}>{{ c.nome }}</option>
+        {% endfor %}
+    </select>
+    {% if so_alerta %}<input type="hidden" name="so_alerta" value="1">{% endif %}
+    <button class="btn btn-primary btn-sm" type="submit">Buscar</button>
+</form>
+
+<h5 class="card-section-title">
+    Itens <span class="badge bg-primary">{{ total }}</span>
+    {% if alertas %}<span class="badge bg-warning text-dark">{{ alertas }} mín.</span>{% endif %}
+    {% if alertas_maximo %}<span class="badge bg-danger">{{ alertas_maximo }} máx.</span>{% endif %}
+</h5>
+
+<div class="table-responsive">
+<table class="table table-hover table-consulta-nowrap mb-0">
+    <thead>
+        <tr>
+            <th>Código</th>
+            <th>Nome</th>
+            <th>Tipo</th>
+            <th>Categoria</th>
+            <th>Local</th>
+            <th>Atual</th>
+            <th>Mín</th>
+            <th>Máx</th>
+            <th>Validade</th>
+            <th>Status</th>
+            {% if pode_editar or pode_excluir %}<th></th>{% endif %}
+        </tr>
+    </thead>
+    <tbody>
+    {% for p in produtos %}
+    <tr class="{% if p.alerta_estoque %}table-warning{% elif p.alerta_maximo %}table-danger{% endif %}">
+        <td><code>{{ p.sku }}</code></td>
+        <td>{{ p.nome }}{% if p.unidade_medida %}<div class="text-muted small">{{ p.unidade_medida }}</div>{% endif %}</td>
+        <td>{{ p.tipo_item_label or p.tipo_item }}</td>
+        <td>{{ p.categoria_nome or '—' }}</td>
+        <td>{{ p.localizacao_fisica or '—' }}</td>
+        <td><strong>{{ p.quantidade_atual }}</strong></td>
+        <td>{{ p.quantidade_minima }}</td>
+        <td>{{ p.estoque_maximo if p.estoque_maximo else '—' }}</td>
+        <td>{{ p.data_validade or '—' }}</td>
+        <td>
+            {% if p.alerta_estoque %}
+            <span class="badge bg-warning text-dark">Baixo</span>
+            {% elif p.alerta_maximo %}
+            <span class="badge bg-danger">Acima máx.</span>
+            {% else %}
+            <span class="badge bg-success">OK</span>
+            {% endif %}
+        </td>
+        {% if pode_editar or pode_excluir %}
+        <td class="td-acoes">
+            <div class="acoes-inline" role="group">
+                {% if pode_editar %}
+                <button type="button" class="btn-table btn-table-editar" title="Dar Entrada"
+                        data-bs-toggle="modal" data-bs-target="#modalMovimento"
+                        data-produto-id="{{ p.id }}" data-produto-nome="{{ p.nome }}"
+                        data-produto-sku="{{ p.sku }}" data-produto-qtd="{{ p.quantidade_atual }}" data-tipo="entrada">
+                    <i class="bi bi-plus-circle"></i>
+                </button>
+                <button type="button" class="btn-table btn-table-buscar" title="Dar Saída"
+                        data-bs-toggle="modal" data-bs-target="#modalMovimento"
+                        data-produto-id="{{ p.id }}" data-produto-nome="{{ p.nome }}"
+                        data-produto-sku="{{ p.sku }}" data-produto-qtd="{{ p.quantidade_atual }}" data-tipo="saida">
+                    <i class="bi bi-dash-circle"></i>
+                </button>
+                <a class="btn-table btn-table-editar" href="/estoque/alterar/{{ p.id }}" title="Alterar"><i class="bi bi-pencil"></i></a>
+                {% endif %}
+                {% if pode_excluir %}
+                <form class="d-inline" method="post" action="/estoque/desativar" data-confirm="Desativar {{ p.nome }}?">
+                    <input type="hidden" name="produto_id" value="{{ p.id }}">
+                    <input type="hidden" name="q" value="{{ q }}">
+                    <input type="hidden" name="page" value="{{ page }}">
+                    <button type="submit" class="btn-table btn-table-excluir" title="Desativar"><i class="bi bi-trash"></i></button>
+                </form>
+                {% endif %}
+            </div>
+        </td>
+        {% endif %}
+    </tr>
+    {% else %}
+    <tr>
+        <td colspan="11">
+            {{ empty_state('Nenhum item cadastrado.', icon='bi-box-seam', hint='Cadastre materiais de limpeza, merenda ou permanentes.') }}
+        </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+
+{% if pages > 1 %}
+<nav class="mt-3" aria-label="Paginação">
+    <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+            <a class="page-link" href="?aba=itens&page={{ page - 1 }}&q={{ q|urlencode }}&tipo_item={{ tipo_item }}&categoria_id={{ categoria_id }}{% if so_alerta %}&so_alerta=1{% endif %}">Anterior</a>
+        </li>
+        {% for pnum in range(1, pages + 1) %}
+        <li class="page-item {% if pnum == page %}active{% endif %}">
+            <a class="page-link" href="?aba=itens&page={{ pnum }}&q={{ q|urlencode }}&tipo_item={{ tipo_item }}&categoria_id={{ categoria_id }}{% if so_alerta %}&so_alerta=1{% endif %}">{{ pnum }}</a>
+        </li>
+        {% endfor %}
+        <li class="page-item {% if page >= pages %}disabled{% endif %}">
+            <a class="page-link" href="?aba=itens&page={{ page + 1 }}&q={{ q|urlencode }}&tipo_item={{ tipo_item }}&categoria_id={{ categoria_id }}{% if so_alerta %}&so_alerta=1{% endif %}">Próxima</a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+{% endcall %}
+{% endif %}
+
+{% if aba == 'movimentos' %}
+{% call modulo_card() %}
+<h5 class="card-section-title">Últimas movimentações</h5>
+<div class="table-responsive">
+<table class="table table-hover mb-0">
+    <thead>
+        <tr>
+            <th>Data</th>
+            <th>Tipo</th>
+            <th>Item</th>
+            <th>Qtd</th>
+            <th>Antes → Depois</th>
+            <th>NF</th>
+            <th>Usuário</th>
+            <th>Obs.</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for m in movimentos %}
+    <tr>
+        <td>{{ m.criado_em or '—' }}</td>
+        <td>
+            {% if m.tipo == 'entrada' %}<span class="badge bg-success">Entrada</span>
+            {% else %}<span class="badge bg-danger">Saída</span>{% endif %}
+        </td>
+        <td>{% if m.produto_nome %}{{ m.produto_nome }} <span class="text-muted small">({{ m.produto_id }})</span>{% else %}<code>{{ m.produto_id }}</code>{% endif %}</td>
+        <td>{{ m.quantidade }}</td>
+        <td>{{ m.quantidade_anterior }} → {{ m.quantidade_nova }}</td>
+        <td>{{ m.numero_nota_fiscal or '—' }}</td>
+        <td>{{ m.usuario or '—' }}</td>
+        <td>{{ m.observacao or m.motivo or '—' }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8">{{ empty_state('Nenhuma movimentação registrada.', icon='bi-arrow-left-right') }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endcall %}
+{% endif %}
+
+{% if aba == 'fornecedores' %}
+{% if pode_editar %}
+{% call modulo_card('mb-3') %}
+<h5 class="card-section-title">Novo fornecedor</h5>
+<form method="post" action="/estoque/fornecedor" class="row g-3">
+    <div class="col-md-6">
+        <label class="form-label">Nome *</label>
+        <input name="nome" class="form-control" required maxlength="255">
+    </div>
+    <div class="col-12"><button class="btn btn-primary" type="submit">Salvar fornecedor</button></div>
+</form>
+{% endcall %}
+{% endif %}
+{% call modulo_card() %}
+<h5 class="card-section-title">Fornecedores <span class="badge bg-primary">{{ fornecedores|length }}</span></h5>
+<div class="table-responsive">
+<table class="table table-hover mb-0">
+    <thead><tr><th>ID</th><th>Nome</th></tr></thead>
+    <tbody>
+    {% for f in fornecedores %}
+    <tr><td><code>{{ f.id }}</code></td><td>{{ f.nome }}</td></tr>
+    {% else %}
+    <tr><td colspan="2">{{ empty_state('Nenhum fornecedor cadastrado.', icon='bi-truck') }}</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endcall %}
+{% endif %}
+
+{% if pode_editar and aba == 'itens' %}
+<div class="modal fade" id="modalMovimento" tabindex="-1" aria-labelledby="modalMovimentoLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <form class="modal-content" method="post" id="formMovimento" action="/estoque/movimentar/">
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalMovimentoLabel">Movimentar estoque</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2"><strong id="movProdutoNome"></strong></p>
+                <p class="text-muted small mb-3">Código: <code id="movProdutoSku"></code> · Atual: <span id="movProdutoQtd"></span></p>
+                <input type="hidden" name="tipo" id="movTipo" value="entrada">
+                <input type="hidden" name="q" value="{{ q }}">
+                <input type="hidden" name="page" value="{{ page }}">
+                <input type="hidden" name="so_alerta" value="{% if so_alerta %}1{% endif %}">
+                <input type="hidden" name="tipo_item" value="{{ tipo_item }}">
+                <input type="hidden" name="categoria_id" value="{{ categoria_id }}">
+                <div class="mb-3">
+                    <label class="form-label" for="movQuantidade">Quantidade *</label>
+                    <input type="number" min="1" step="1" class="form-control" name="quantidade" id="movQuantidade" required value="1">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="movNota">Nº nota fiscal</label>
+                    <input class="form-control" name="numero_nota_fiscal" id="movNota" maxlength="64">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="movMotivo">Motivo</label>
+                    <input class="form-control" name="motivo" id="movMotivo" maxlength="128" placeholder="Ex.: Compra PDDE, doação, consumo sala">
+                </div>
+                <div class="mb-0">
+                    <label class="form-label" for="movObs">Observação</label>
+                    <input class="form-control" name="observacao" id="movObs" maxlength="255">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="movSubmitBtn">Confirmar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if pode_editar and aba == 'itens' %}
+<script>
+(function () {
+    const modal = document.getElementById('modalMovimento');
+    if (!modal) return;
+    modal.addEventListener('show.bs.modal', function (event) {
+        const btn = event.relatedTarget;
+        if (!btn) return;
+        const id = btn.getAttribute('data-produto-id');
+        document.getElementById('formMovimento').action = '/estoque/movimentar/' + encodeURIComponent(id);
+        document.getElementById('movProdutoNome').textContent = btn.getAttribute('data-produto-nome') || '';
+        document.getElementById('movProdutoSku').textContent = btn.getAttribute('data-produto-sku') || '';
+        document.getElementById('movProdutoQtd').textContent = btn.getAttribute('data-produto-qtd') || '0';
+        const tipo = btn.getAttribute('data-tipo') || 'entrada';
+        document.getElementById('movTipo').value = tipo;
+        document.getElementById('movQuantidade').value = 1;
+        document.getElementById('movNota').value = '';
+        document.getElementById('movMotivo').value = '';
+        document.getElementById('movObs').value = '';
+        const label = document.getElementById('modalMovimentoLabel');
+        const submit = document.getElementById('movSubmitBtn');
+        if (tipo === 'saida') {
+            label.textContent = 'Dar Saída';
+            submit.textContent = 'Registrar saída';
+            submit.classList.remove('btn-primary');
+            submit.classList.add('btn-danger');
+        } else {
+            label.textContent = 'Dar Entrada';
+            submit.textContent = 'Registrar entrada';
+            submit.classList.remove('btn-danger');
+            submit.classList.add('btn-primary');
+        }
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}

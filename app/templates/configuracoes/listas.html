@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, flash_messages %}
+{% block title %}Listas de Seleção - {{ app_name }}{% endblock %}
+{% block content %}
+{% call page_header('bi-list-ul', 'Listas de Seleção', 'Opções dos campos suspensos do cadastro') %}
+    <a href="/configuracoes/" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Configurações</a>
+    <form method="post" action="/configuracoes/listas/importar-excel" class="d-inline"
+          data-confirm="RESTAURAÇÃO DE EMERGÊNCIA: substituir listas.json pelos valores da aba Lista do Excel?"
+          data-confirm-ok="Restaurar">
+        <button type="submit" class="btn-restaurar" {% if read_only %}disabled{% endif %}>
+            <i class="bi bi-exclamation-triangle"></i> Restaurar listas do Excel
+        </button>
+    </form>
+{% endcall %}
+
+{{ flash_messages(msg=msg, erro=erro) }}
+
+<div class="alert alert-info py-2">
+    <i class="bi bi-info-circle"></i>
+    <strong>Disciplina</strong> e <strong>Turma</strong> são gerenciadas no
+    <a href="/pedagogico/?aba=disciplinas">módulo Pedagógico</a>.
+</div>
+
+<div class="listas-modulos" aria-label="Listas por módulo do cadastro">
+    {% for mod in listas_modulos %}
+    <nav class="filter-toolbar module-tabs listas-modulo {% if modulo_ativo == mod.id %}listas-modulo-ativo{% endif %}"
+         aria-label="{{ mod.rotulo }}">
+        <span class="filter-toolbar-label">{{ mod.rotulo }}</span>
+        {% for chave, rotulo in mod.listas.items() %}
+        <a href="?lista={{ chave }}" class="filter-chip {% if lista_ativa == chave %}active{% endif %}">{{ rotulo }}</a>
+        {% endfor %}
+    </nav>
+    {% endfor %}
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        {% call modulo_card() %}
+        <h5 class="card-section-title">Incluir em {{ lista_rotulo }}</h5>
+        <form method="post" action="/configuracoes/listas/incluir">
+            <input type="hidden" name="lista" value="{{ lista_ativa }}">
+            <div class="input-group">
+                <input name="valor" class="form-control" placeholder="Novo valor..." required>
+                <button class="btn btn-primary" {% if read_only %}disabled{% endif %}>Adicionar</button>
+            </div>
+        </form>
+        {% endcall %}
+    </div>
+    <div class="col-lg-7">
+        {% call modulo_card() %}
+        <h5 class="card-section-title">{{ lista_rotulo }} ({{ itens|length }})</h5>
+        <div class="table-responsive">
+            <table class="table table-hover datatable mb-0">
+                <thead>
+                    <tr><th>Valor</th><th class="text-end">Ações</th></tr>
+                </thead>
+                <tbody>
+                    {% for item in itens %}
+                    <tr>
+                        <td>{{ item }}</td>
+                        <td class="td-acoes">
+                            <div class="acoes-inline" role="group" aria-label="Ações">
+                            <button type="button" class="btn-table btn-table-editar" data-bs-toggle="modal" data-bs-target="#modalItem{{ loop.index }}" title="Alterar">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <form method="post" action="/configuracoes/listas/excluir" class="d-inline"
+                                  data-confirm="Excluir &quot;{{ item }}&quot; desta lista?">
+                                <input type="hidden" name="lista" value="{{ lista_ativa }}">
+                                <input type="hidden" name="valor" value="{{ item }}">
+                                <button type="submit" class="btn-table btn-table-excluir" {% if read_only %}disabled{% endif %} title="Excluir">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="2" class="text-muted text-center">Nenhum item cadastrado</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endcall %}
+    </div>
+</div>
+
+{% for item in itens %}
+<div class="modal fade" id="modalItem{{ loop.index }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="/configuracoes/listas/alterar">
+                <div class="modal-header">
+                    <h5 class="modal-title">Alterar — {{ lista_rotulo }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="lista" value="{{ lista_ativa }}">
+                    <input type="hidden" name="valor_antigo" value="{{ item }}">
+                    <label class="form-label">Valor</label>
+                    <input name="valor_novo" class="form-control" value="{{ item }}" required>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" {% if read_only %}disabled{% endif %}>Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}
