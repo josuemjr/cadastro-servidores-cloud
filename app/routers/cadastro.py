@@ -13,9 +13,7 @@ from app.core.dependencies import require_permission
 from app.core.permissions import has_permission
 from app.core.templates_helper import build_template_context, render
 from app.core.formatters import formatar_celular, formatar_cpf, formatar_rs_pv, parse_rg_completo
-from app.schemas.filtros import FiltroServidor
 from app.services.auditoria_service import AuditoriaService
-from app.services.dashboard_service import DashboardService
 from app.services.pdf_service import PDFService
 from app.services.servidor_service import get_servidor_service
 from app.services.validacao_service import ValidacaoService
@@ -24,7 +22,6 @@ router = APIRouter(prefix="/cadastro", tags=["cadastro"])
 settings = get_settings()
 templates = get_templates()
 servidores = get_servidor_service()
-dashboard = DashboardService(servidores)
 auditoria = AuditoriaService()
 validacao = ValidacaoService(servidores)
 pdf_service = PDFService()
@@ -126,11 +123,10 @@ async def consulta(request: Request, user=Depends(require_permission("consultar"
 
 @router.get("/api/busca")
 async def busca_api(q: str = "", user=Depends(require_permission("consultar"))):
-    filtro = FiltroServidor(busca=q)
     return [
         {"id_servidor": s.id_servidor, "nome": s.nome, "cargo_funcao": s.cargo_funcao,
          "perfil": s.perfil, "cat": s.cat}
-        for s in dashboard.filtrar(servidores.get_all(), filtro)
+        for s in servidores.busca_rapida(q)
     ]
 
 

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import re
+import time
 from datetime import date
-from typing import Any
+from typing import Any, Sequence
 
 from loguru import logger
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import load_only
 
 from app.core.config import Settings, get_settings
@@ -46,6 +47,45 @@ CAMPOS_LISTA = {
 }
 
 _SERVIDOR_COLS = {c.name for c in ServidorRow.__table__.columns}
+_CACHE_TTL_SECONDS = 45.0
+
+_COLS_LISTAGEM = (
+    ServidorRow.id_servidor,
+    ServidorRow.nome,
+    ServidorRow.rg,
+    ServidorRow.dig,
+    ServidorRow.cpf,
+    ServidorRow.perfil,
+    ServidorRow.cargo_funcao,
+    ServidorRow.cat,
+    ServidorRow.ativo,
+)
+_COLS_ANIVERSARIO = (
+    ServidorRow.id_servidor,
+    ServidorRow.nome,
+    ServidorRow.nascimento,
+    ServidorRow.perfil,
+    ServidorRow.cargo_funcao,
+    ServidorRow.ativo,
+)
+_COLS_DOCENTE = (
+    ServidorRow.id_servidor,
+    ServidorRow.nome,
+    ServidorRow.perfil,
+    ServidorRow.cargo_funcao,
+    ServidorRow.ativo,
+)
+_COLS_BUSCA = (
+    ServidorRow.id_servidor,
+    ServidorRow.nome,
+    ServidorRow.cpf,
+    ServidorRow.rg,
+    ServidorRow.dig,
+    ServidorRow.perfil,
+    ServidorRow.cargo_funcao,
+    ServidorRow.cat,
+    ServidorRow.ativo,
+)
 
 
 class ServidorService:
@@ -54,9 +94,30 @@ class ServidorService:
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or get_settings()
         self.backup_service = BackupService(self.settings)
+        self._cache: dict[str, tuple[float, list[Servidor]]] = {}
 
     def invalidar_cache(self) -> None:
-        return None
+        self._cache.clear()
+        try:
+            from app.services.validacao_service import ValidacaoService
+
+            ValidacaoService.invalidar_cache_global()
+        except Exception:
+            pass
+
+    def _cache_get(self, key: str) -> list[Servidor] | None:
+        item = self._cache.get(key)
+        if not item:
+            return None
+        ts, data = item
+        if (time.monotonic() - ts) > _CACHE_TTL_SECONDS:
+            self._cache.pop(key, None)
+            return None
+        return data
+
+    def _cache_set(self, key: str, data: list[Servidor]) -> list[Servidor]:
+        self._cache[key] = (time.monotonic(), data)
+        return data
 
     @staticmethod
     def _normalize_str(value: Any) -> str | None:
@@ -246,31 +307,34 @@ class ServidorService:
         self,
         *,
         apenas_ativos: bool | None = None,
-        listagem: bool = False,
+        columns: Sequence | None = None,
     ) -> list[ServidorRow]:
         stmt = select(ServidorRow).order_by(ServidorRow.id_servidor)
         if apenas_ativos is True:
             stmt = stmt.where(ServidorRow.ativo.is_(True))
         elif apenas_ativos is False:
             stmt = stmt.where(ServidorRow.ativo.is_(False))
-        if listagem:
-            stmt = stmt.options(
-                load_only(
-                    ServidorRow.id_servidor,
-                    ServidorRow.nome,
-                    ServidorRow.rg,
-                    ServidorRow.dig,
-                    ServidorRow.cpf,
-                    ServidorRow.perfil,
-                    ServidorRow.cargo_funcao,
-                    ServidorRow.cat,
-                    ServidorRow.ativo,
-                )
-            )
+        if columns:
+            stmt = stmt.options(load_only(*columns))
         with session_scope() as session:
             rows = list(session.scalars(stmt).all())
             session.expunge_all()
             return rows
+
+    @staticmethod
+    def _servidor_from_loaded_row(row: ServidorRow, row_index: int, fields: Sequence[str]) -> Servidor:
+        kwargs: dict[str, Any] = {"row_index": row_index, "ativo": True}
+        for field in fields:
+            if field == "ativo":
+                kwargs["ativo"] = bool(getattr(row, "ativo", True))
+            elif field == "nome":
+                kwargs["nome"] = str(getattr(row, "nome", "") or "").strip().upper()
+            elif field == "nascimento":
+                kwargs["nascimento"] = getattr(row, "nascimento", None)
+            else:
+                val = getattr(row, field, None)
+                kwargs[field] = normalizar_texto(val) if isinstance(val, str) or val is None else val
+        return Servidor(**kwargs)
 
     def is_read_only(self) -> bool:
         return False
@@ -279,45 +343,97 @@ class ServidorService:
         return None
 
     def get_all(self, apenas_ativos: bool = True) -> list[Servidor]:
+        key = f"all:{apenas_ativos}"
+        cached = self._cache_get(key)
+        if cached is not None:
+            return cached
         servidores = []
         rows = self._load_rows(apenas_ativos=True if apenas_ativos else None)
         for i, row in enumerate(rows):
             if not row.nome:
                 continue
             servidores.append(self._dict_to_servidor(self._row_to_legacy_dict(row), DATA_START_ROW + i))
-        return servidores
+        return self._cache_set(key, servidores)
 
     def list_for_consulta(self, visao: str = "ativos") -> list[Servidor]:
-        """Lista otimizada para a tela de consulta (colunas essenciais + filtro SQL).
-
-        Usa load_only: monta Servidor só com colunas carregadas (sem to_dict completo).
-        """
+        """Lista otimizada para a tela de consulta (colunas essenciais + filtro SQL)."""
+        key = f"consulta:{visao}"
+        cached = self._cache_get(key)
+        if cached is not None:
+            return cached
         if visao == "inativos":
-            rows = self._load_rows(apenas_ativos=False, listagem=True)
+            rows = self._load_rows(apenas_ativos=False, columns=_COLS_LISTAGEM)
         elif visao == "todos":
-            rows = self._load_rows(apenas_ativos=None, listagem=True)
+            rows = self._load_rows(apenas_ativos=None, columns=_COLS_LISTAGEM)
         else:
-            rows = self._load_rows(apenas_ativos=True, listagem=True)
-        servidores: list[Servidor] = []
-        for i, row in enumerate(rows):
-            nome = (row.nome or "").strip()
-            if not nome:
-                continue
-            servidores.append(
-                Servidor(
-                    row_index=DATA_START_ROW + i,
-                    id_servidor=self._normalize_str(row.id_servidor),
-                    nome=nome.upper(),
-                    rg=self._normalize_str(row.rg),
-                    dig=self._normalize_str(row.dig),
-                    cpf=self._normalize_str(row.cpf),
-                    perfil=self._normalize_str(row.perfil),
-                    cargo_funcao=self._normalize_str(row.cargo_funcao),
-                    cat=self._normalize_str(row.cat),
-                    ativo=bool(row.ativo),
-                )
+            rows = self._load_rows(apenas_ativos=True, columns=_COLS_LISTAGEM)
+        fields = ("id_servidor", "nome", "rg", "dig", "cpf", "perfil", "cargo_funcao", "cat", "ativo")
+        servidores = [
+            self._servidor_from_loaded_row(row, DATA_START_ROW + i, fields)
+            for i, row in enumerate(rows)
+            if (row.nome or "").strip()
+        ]
+        return self._cache_set(key, servidores)
+
+    def list_for_aniversariantes(self) -> list[Servidor]:
+        key = "aniversariantes"
+        cached = self._cache_get(key)
+        if cached is not None:
+            return cached
+        rows = self._load_rows(apenas_ativos=True, columns=_COLS_ANIVERSARIO)
+        fields = ("id_servidor", "nome", "nascimento", "perfil", "cargo_funcao", "ativo")
+        servidores = [
+            self._servidor_from_loaded_row(row, DATA_START_ROW + i, fields)
+            for i, row in enumerate(rows)
+            if (row.nome or "").strip() and row.nascimento
+        ]
+        return self._cache_set(key, servidores)
+
+    def list_docentes(self) -> list[Servidor]:
+        key = "docentes"
+        cached = self._cache_get(key)
+        if cached is not None:
+            return cached
+        rows = self._load_rows(apenas_ativos=True, columns=_COLS_DOCENTE)
+        fields = ("id_servidor", "nome", "perfil", "cargo_funcao", "ativo")
+        servidores = [
+            self._servidor_from_loaded_row(row, DATA_START_ROW + i, fields)
+            for i, row in enumerate(rows)
+            if (row.nome or "").strip()
+        ]
+        docentes = [s for s in servidores if s.is_docente]
+        docentes.sort(key=lambda s: s.nome)
+        return self._cache_set(key, docentes)
+
+    def busca_rapida(self, q: str, *, limite: int = 40) -> list[Servidor]:
+        """Busca por nome/CPF/ID sem carregar o cadastro inteiro."""
+        termo = (q or "").strip()
+        if not termo:
+            return []
+        like = f"%{termo}%"
+        stmt = (
+            select(ServidorRow)
+            .options(load_only(*_COLS_BUSCA))
+            .where(
+                ServidorRow.ativo.is_(True),
+                or_(
+                    ServidorRow.nome.ilike(like),
+                    ServidorRow.id_servidor.ilike(like),
+                    ServidorRow.cpf.ilike(like),
+                ),
             )
-        return servidores
+            .order_by(ServidorRow.nome)
+            .limit(limite)
+        )
+        with session_scope() as session:
+            rows = list(session.scalars(stmt).all())
+            session.expunge_all()
+        fields = ("id_servidor", "nome", "cpf", "rg", "dig", "perfil", "cargo_funcao", "cat", "ativo")
+        return [
+            self._servidor_from_loaded_row(row, DATA_START_ROW + i, fields)
+            for i, row in enumerate(rows)
+            if (row.nome or "").strip()
+        ]
 
     def get_by_id(self, id_servidor: str) -> Servidor | None:
         with session_scope() as session:
@@ -411,6 +527,7 @@ class ServidorService:
         kwargs = self._dict_to_row_kwargs(registro)
         with session_scope() as session:
             session.add(ServidorRow(**kwargs))
+        self.invalidar_cache()
         self._apos_alteracao_dados()
         logger.info(f"Servidor criado: {novo_id}")
         srv = self.get_by_id(novo_id)
@@ -442,6 +559,7 @@ class ServidorService:
                 if col == "id_servidor":
                     continue
                 setattr(row, col, val)
+        self.invalidar_cache()
         self._apos_alteracao_dados()
         srv = self.get_by_id(id_servidor)
         assert srv is not None
@@ -462,6 +580,7 @@ class ServidorService:
             if row is None:
                 return False
             row.ativo = False
+        self.invalidar_cache()
         self._apos_alteracao_dados()
         return True
 
@@ -474,6 +593,7 @@ class ServidorService:
             if row is None:
                 return False
             row.ativo = True
+        self.invalidar_cache()
         self._apos_alteracao_dados()
         return True
 
@@ -492,6 +612,7 @@ class ServidorService:
             session.execute(delete(ServidorRow))
             for reg in registros:
                 session.add(ServidorRow(**self._dict_to_row_kwargs(reg)))
+        self.invalidar_cache()
         self._apos_alteracao_dados()
         logger.info(f"Importados {len(registros)} servidores do Excel")
         return len(registros)

@@ -33,7 +33,7 @@ def _no_cache_headers(response):
 
 
 def _carregar_pendencias() -> list[dict]:
-    """Sempre valida sobre o cadastro atual (cache invalidado no serviço)."""
+    """Usa cache curto do ValidacaoService (invalidado no CRUD de servidores)."""
     return ValidacaoService(servidores).verificar_pendencias()
 
 

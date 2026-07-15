@@ -18,8 +18,17 @@ from app.services.servidor_service import ServidorService, get_servidor_service
 class ValidacaoService:
     """Valida integridade dos dados da planilha."""
 
+    _pendencias_cache: list[dict] | None = None
+    _pendencias_cache_ts: float = 0.0
+    _PENDENCIAS_TTL = 45.0
+
     def __init__(self, servidor_service: ServidorService | None = None):
         self.servidores = servidor_service or get_servidor_service()
+
+    @classmethod
+    def invalidar_cache_global(cls) -> None:
+        cls._pendencias_cache = None
+        cls._pendencias_cache_ts = 0.0
 
     @staticmethod
     def _is_empty(value) -> bool:
@@ -76,13 +85,21 @@ class ValidacaoService:
         self,
         apenas_docentes_disciplina: bool = False,
         servidores: list[Servidor] | None = None,
+        *,
+        use_cache: bool = True,
     ) -> list[dict]:
         """Retorna uma linha por servidor, com todas as pendências agregadas."""
-        if servidores is None:
-            self.servidores.invalidar_cache()
+        import time
+
+        from_db = servidores is None
+        if from_db and use_cache and self._pendencias_cache is not None:
+            if (time.monotonic() - self._pendencias_cache_ts) <= self._PENDENCIAS_TTL:
+                return self._pendencias_cache
+
+        if from_db:
             servidores = self.servidores.get_all()
         resultado: list[dict] = []
-        for srv in servidores:
+        for srv in servidores or []:
             itens: list[str] = []
             for campo in PENDENCIAS_CAMPOS:
                 if not self._deve_verificar(srv, campo):
@@ -101,6 +118,9 @@ class ValidacaoService:
                 "perfil": srv.perfil,
             })
         resultado.sort(key=lambda row: (row.get("servidor") or "").casefold())
+        if from_db and use_cache:
+            ValidacaoService._pendencias_cache = resultado
+            ValidacaoService._pendencias_cache_ts = time.monotonic()
         return resultado
 
     def contar_pendencias(self, servidores: list[Servidor] | None = None) -> int:

@@ -17,6 +17,7 @@ class RelatorioService:
         self.validacao = ValidacaoService(self.servidores)
 
     def livro_ponto(self, tipo: str = "todos") -> RelatorioConfig:
+        # get_all com cache TTL — reutilizado entre HTML e PDF no mesmo minuto
         servidores = self.servidores.get_all()
         if tipo == "funcionarios":
             servidores = [s for s in servidores if s.is_funcionario]

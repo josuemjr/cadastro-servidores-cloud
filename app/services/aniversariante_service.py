@@ -24,7 +24,7 @@ class AniversarianteService:
             referencia: data base para cálculo (padrão: hoje).
         """
         ref = referencia or date.today()
-        servidores = self.servidores.get_all(apenas_ativos=True)
+        servidores = self.servidores.list_for_aniversariantes()
         resultado: list[dict] = []
 
         for servidor in servidores:

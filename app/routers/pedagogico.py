@@ -33,10 +33,7 @@ async def pedagogico_page(
     user=Depends(require_permission("consultar")),
 ):
     matriz_data = pedagogico.montar_matriz()
-    docentes = sorted(
-        [s for s in servidores.get_all() if s.is_docente],
-        key=lambda s: s.nome,
-    )
+    docentes = servidores.list_docentes()
     return render(templates, request, "pedagogico/index.html", _ctx(
         request, user,
         aba=aba,
