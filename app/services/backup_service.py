@@ -137,6 +137,8 @@ class BackupService:
         max_age_hours: float | None = None,
         forcar_diario: bool = False,
     ) -> Path | None:
+        if self.settings.is_cloud_runtime:
+            return None
         max_age = max_age_hours if max_age_hours is not None else self.EXCEL_THROTTLE_HOURS
         pendente = self.excel_esta_pendente()
         ultimo = self.ultimo_backup_excel_em()
@@ -215,6 +217,8 @@ class BackupService:
         max_age_hours: float | None = None,
         forcar_diario: bool = False,
     ) -> Path | None:
+        if self.settings.is_cloud_runtime:
+            return None
         from app.services.protocolo_sei_service import get_protocolo_sei_service
 
         try:
@@ -314,6 +318,10 @@ class BackupService:
 
     def criar_backup_dados(self) -> Path:
         """Exporta o estado atual do banco para arquivos JSON em pasta de backup."""
+        if self.settings.is_cloud_runtime:
+            logger.info("Backup JSON local ignorado em runtime de nuvem (disco efêmero).")
+            self.settings.backups_dir.mkdir(parents=True, exist_ok=True)
+            return self.settings.backups_dir
         self.settings.backups_dir.mkdir(parents=True, exist_ok=True)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         dest_dir = self.settings.backups_dir / f"dados_{timestamp}"

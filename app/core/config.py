@@ -44,6 +44,16 @@ class Settings(BaseSettings):
     database_url: str = ""
 
     @property
+    def is_cloud_runtime(self) -> bool:
+        """Render/Supabase: disco efêmero — não bloquear requests com backup local."""
+        import os
+
+        if os.environ.get("RENDER") or os.environ.get("RENDER_SERVICE_ID"):
+            return True
+        url = (self.database_url or "").lower()
+        return "supabase.com" in url or "onrender.com" in url
+
+    @property
     def base_dir(self) -> Path:
         return BASE_DIR
 

@@ -87,6 +87,9 @@ class DashboardService:
 
     def get_dashboard(self) -> DashboardData:
         servidores = self.servidores.get_all()
+        return self.build_dashboard(servidores)
+
+    def build_dashboard(self, servidores: list[Servidor]) -> DashboardData:
         mes_atual = date.today().month
         kpis = KPIs(
             total_servidores=len(servidores),

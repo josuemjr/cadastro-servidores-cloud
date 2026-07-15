@@ -61,11 +61,15 @@ async def lifespan(app: FastAPI):
         raise
 
     # Backup Excel do dia / pendente (não bloqueia a subida se falhar)
-    try:
-        BackupService(settings).criar_backup_excel_se_pendente(forcar_diario=True)
-        BackupService(settings).criar_backup_sei_se_pendente(forcar_diario=True)
-    except Exception as exc:
-        logger.warning(f"Backup na inicialização ignorado: {exc}")
+    # Na nuvem o disco é efêmero — pular para acelerar o cold start
+    if not settings.is_cloud_runtime:
+        try:
+            BackupService(settings).criar_backup_excel_se_pendente(forcar_diario=True)
+            BackupService(settings).criar_backup_sei_se_pendente(forcar_diario=True)
+        except Exception as exc:
+            logger.warning(f"Backup na inicialização ignorado: {exc}")
+    else:
+        logger.info("Backup na inicialização ignorado (runtime de nuvem)")
 
     if settings.enable_network_discovery:
         start_discovery_responder(settings.port)
@@ -82,6 +86,10 @@ app = FastAPI(
     version=settings.app_version,
     lifespan=lifespan,
 )
+
+from starlette.middleware.gzip import GZipMiddleware
+
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 app.mount("/static", StaticFiles(directory=str(settings.static_dir)), name="static")
 templates = get_templates()

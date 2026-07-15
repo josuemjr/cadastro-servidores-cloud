@@ -22,22 +22,20 @@ def _ctx(request: Request, user, **extra):
     return build_template_context(request, user, **extra)
 
 
-def _pendencias_total() -> int:
-    try:
-        pends = ValidacaoService(servidores).verificar_pendencias()
-        return sum(int(p.get("total") or 0) for p in pends)
-    except Exception:
-        return 0
-
-
 @router.get("/", response_class=HTMLResponse)
 async def dashboard_page(request: Request, user: CurrentUser):
-    data = dashboard_service.get_dashboard()
+    # Uma única leitura do banco para KPIs + pendências
+    lista = servidores.get_all()
+    data = dashboard_service.build_dashboard(lista)
+    try:
+        pendencias_total = ValidacaoService(servidores).contar_pendencias(lista)
+    except Exception:
+        pendencias_total = 0
     return render(
         templates,
         request,
         "dashboard/index.html",
-        _ctx(request, user, dashboard=data, pendencias_total=_pendencias_total()),
+        _ctx(request, user, dashboard=data, pendencias_total=pendencias_total),
     )
 
 

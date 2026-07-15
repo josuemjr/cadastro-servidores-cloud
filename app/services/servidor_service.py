@@ -8,6 +8,7 @@ from typing import Any
 
 from loguru import logger
 from sqlalchemy import delete, select
+from sqlalchemy.orm import load_only
 
 from app.core.config import Settings, get_settings
 from app.core.constants import DATA_START_ROW, EDITABLE_FIELDS, format_servidor_id
@@ -241,9 +242,33 @@ class ServidorService:
             kwargs["ativo"] = True
         return kwargs
 
-    def _load_rows(self) -> list[ServidorRow]:
+    def _load_rows(
+        self,
+        *,
+        apenas_ativos: bool | None = None,
+        listagem: bool = False,
+    ) -> list[ServidorRow]:
+        stmt = select(ServidorRow).order_by(ServidorRow.id_servidor)
+        if apenas_ativos is True:
+            stmt = stmt.where(ServidorRow.ativo.is_(True))
+        elif apenas_ativos is False:
+            stmt = stmt.where(ServidorRow.ativo.is_(False))
+        if listagem:
+            stmt = stmt.options(
+                load_only(
+                    ServidorRow.id_servidor,
+                    ServidorRow.nome,
+                    ServidorRow.rg,
+                    ServidorRow.dig,
+                    ServidorRow.cpf,
+                    ServidorRow.perfil,
+                    ServidorRow.cargo_funcao,
+                    ServidorRow.cat,
+                    ServidorRow.ativo,
+                )
+            )
         with session_scope() as session:
-            rows = list(session.scalars(select(ServidorRow).order_by(ServidorRow.id_servidor)).all())
+            rows = list(session.scalars(stmt).all())
             session.expunge_all()
             return rows
 
@@ -255,13 +280,26 @@ class ServidorService:
 
     def get_all(self, apenas_ativos: bool = True) -> list[Servidor]:
         servidores = []
-        for i, row in enumerate(self._load_rows()):
+        rows = self._load_rows(apenas_ativos=True if apenas_ativos else None)
+        for i, row in enumerate(rows):
             if not row.nome:
                 continue
-            srv = self._dict_to_servidor(self._row_to_legacy_dict(row), DATA_START_ROW + i)
-            if apenas_ativos and not srv.ativo:
+            servidores.append(self._dict_to_servidor(self._row_to_legacy_dict(row), DATA_START_ROW + i))
+        return servidores
+
+    def list_for_consulta(self, visao: str = "ativos") -> list[Servidor]:
+        """Lista otimizada para a tela de consulta (colunas essenciais + filtro SQL)."""
+        if visao == "inativos":
+            rows = self._load_rows(apenas_ativos=False, listagem=True)
+        elif visao == "todos":
+            rows = self._load_rows(apenas_ativos=None, listagem=True)
+        else:
+            rows = self._load_rows(apenas_ativos=True, listagem=True)
+        servidores = []
+        for i, row in enumerate(rows):
+            if not row.nome:
                 continue
-            servidores.append(srv)
+            servidores.append(self._dict_to_servidor(self._row_to_legacy_dict(row), DATA_START_ROW + i))
         return servidores
 
     def get_by_id(self, id_servidor: str) -> Servidor | None:
@@ -274,7 +312,7 @@ class ServidorService:
 
     def get_by_row(self, row_index: int) -> Servidor | None:
         idx = row_index - DATA_START_ROW
-        rows = self._load_rows()
+        rows = self._load_rows(apenas_ativos=None)
         if idx < 0 or idx >= len(rows):
             return None
         return self._dict_to_servidor(self._row_to_legacy_dict(rows[idx]), row_index)
@@ -321,20 +359,30 @@ class ServidorService:
 
     def get_next_id(self) -> str:
         max_num = 0
-        for srv in self.get_all(apenas_ativos=False):
-            if srv.id_servidor:
-                m = re.search(r"SERV-(\d+)", srv.id_servidor)
-                if m:
-                    max_num = max(max_num, int(m.group(1)))
+        with session_scope() as session:
+            ids = session.scalars(select(ServidorRow.id_servidor)).all()
+        for sid in ids:
+            if not sid:
+                continue
+            m = re.search(r"SERV-(\d+)", sid)
+            if m:
+                max_num = max(max_num, int(m.group(1)))
         return format_servidor_id(max_num + 1)
 
     def _apos_alteracao_dados(self) -> None:
-        """Marca Excel pendente e tenta throttle."""
+        """Na nuvem o disco é efêmero — não bloqueia o request com export Excel."""
+        if self.settings.is_cloud_runtime:
+            return
         self.backup_service.marcar_excel_pendente()
         self.backup_service.criar_backup_excel_se_pendente()
 
-    def create(self, data: dict[str, Any]) -> Servidor:
+    def _backup_antes_escrita(self) -> None:
+        if self.settings.is_cloud_runtime:
+            return
         self.backup_service.criar_backup_dados()
+
+    def create(self, data: dict[str, Any]) -> Servidor:
+        self._backup_antes_escrita()
         data = self._aplicar_formatos(data)
         novo_id = data.get("id_servidor") or self.get_next_id()
         registro = {k: None for k in EDITABLE_FIELDS}
@@ -355,7 +403,7 @@ class ServidorService:
     def update(self, id_servidor: str, data: dict[str, Any]) -> Servidor:
         from app.core.constants import CAMPOS_EMERGENCIA, CAMPOS_PESSOAIS_EXTRA
 
-        self.backup_service.criar_backup_dados()
+        self._backup_antes_escrita()
         data = self._aplicar_formatos(data)
         with session_scope() as session:
             row = session.get(ServidorRow, id_servidor)
@@ -391,7 +439,7 @@ class ServidorService:
     def delete_logical(self, id_servidor: str) -> bool:
         if self.get_by_id(id_servidor) is None:
             return False
-        self.backup_service.criar_backup_dados()
+        self._backup_antes_escrita()
         with session_scope() as session:
             row = session.get(ServidorRow, id_servidor)
             if row is None:
@@ -403,7 +451,7 @@ class ServidorService:
     def restore(self, id_servidor: str) -> bool:
         if self.get_by_id(id_servidor) is None:
             return False
-        self.backup_service.criar_backup_dados()
+        self._backup_antes_escrita()
         with session_scope() as session:
             row = session.get(ServidorRow, id_servidor)
             if row is None:
@@ -422,7 +470,7 @@ class ServidorService:
                 d["id_servidor"] = format_servidor_id(i + 1)
             d["ativo"] = srv.ativo
             registros.append(self._aplicar_formatos(d))
-        self.backup_service.criar_backup_dados()
+        self._backup_antes_escrita()
         with session_scope() as session:
             session.execute(delete(ServidorRow))
             for reg in registros:

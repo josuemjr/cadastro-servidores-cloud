@@ -163,19 +163,31 @@ class ListaService:
     ) -> dict[str, list[str]]:
         """Monta dict de listas para formulários e relatórios."""
         from app.services.pedagogico_service import PedagogicoService
-        from app.services.servidor_service import get_servidor_service
 
         listas = self.get_all()
         ped = pedagogico_service or PedagogicoService()
         listas["disciplina"] = list(ped.get_disciplinas())
         listas["turma"] = [t["nome"] for t in ped.get_turmas_registros()]
 
-        srv_svc = servidor_service or excel_service
-        if srv_svc is None:
-            srv_svc = get_servidor_service()
-        for srv in srv_svc.get_all(apenas_ativos=False):
-            if srv.cargo_funcao and srv.cargo_funcao not in listas.get("cargo", []):
-                listas.setdefault("cargo", []).append(srv.cargo_funcao)
+        # Cargos distintos via SQL (evita carregar todos os servidores)
+        from app.db.models import ServidorRow
+        from app.db.session import session_scope
+        from sqlalchemy import select
+
+        with session_scope() as session:
+            cargos = session.scalars(
+                select(ServidorRow.cargo_funcao)
+                .where(
+                    ServidorRow.cargo_funcao.is_not(None),
+                    ServidorRow.cargo_funcao != "",
+                )
+                .distinct()
+            ).all()
+        cargo_lista = list(listas.get("cargo", []))
+        for cargo in cargos:
+            if cargo and cargo not in cargo_lista:
+                cargo_lista.append(cargo)
+        listas["cargo"] = cargo_lista
         return listas
 
 

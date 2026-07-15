@@ -33,10 +33,14 @@ pdf_service = PDFService()
 def _ctx(request, user, **kw):
     return build_template_context(
         request, user,
-        listas=servidores.get_listas(),
         field_labels=FIELD_LABELS,
         **kw,
     )
+
+
+def _ctx_form(request, user, **kw):
+    """Contexto de formulário — carrega listas (mais pesado)."""
+    return _ctx(request, user, listas=servidores.get_listas(), **kw)
 
 
 def _form_to_dict(form) -> dict:
@@ -92,11 +96,11 @@ async def consulta(request: Request, user=Depends(require_permission("consultar"
         visao = "ativos"
 
     if visao == "todos":
-        lista = servidores.get_all(apenas_ativos=False)
+        lista = servidores.list_for_consulta("todos")
     elif visao == "inativos":
-        lista = [s for s in servidores.get_all(apenas_ativos=False) if not getattr(s, "ativo", True)]
+        lista = servidores.list_for_consulta("inativos")
     else:
-        lista = servidores.get_all(apenas_ativos=True)
+        lista = servidores.list_for_consulta("ativos")
 
     msg = ""
     if msg_code == "excluido":
@@ -145,7 +149,7 @@ async def incluir_form(request: Request, user=Depends(require_permission("consul
     if not has_permission(user, "incluir"):
         return _sem_permissao(request, user, "inclusão de servidores", "Inclusão")
     return render(templates, request, "cadastro/formulario.html",
-                  _ctx(request, user, modo="incluir", servidor=None, next_id=servidores.get_next_id()))
+                  _ctx_form(request, user, modo="incluir", servidor=None, next_id=servidores.get_next_id()))
 
 
 @router.post("/incluir")
@@ -155,7 +159,7 @@ async def incluir_post(request: Request, user=Depends(require_permission("inclui
     erros = validacao.validar_servidor(data)
     if erros:
         return render(templates, request, "cadastro/formulario.html",
-                      _ctx(request, user, modo="incluir", servidor=data, erros=erros,
+                      _ctx_form(request, user, modo="incluir", servidor=data, erros=erros,
                             next_id=servidores.get_next_id()),
                       status_code=400)
     srv = servidores.create(data)
@@ -199,7 +203,7 @@ async def alterar_form(id_servidor: str, request: Request, user=Depends(require_
     if not srv:
         return RedirectResponse("/cadastro/alterar", status_code=303)
     return render(templates, request, "cadastro/formulario.html",
-                  _ctx(request, user, modo="alterar", servidor=srv.to_dict()))
+                  _ctx_form(request, user, modo="alterar", servidor=srv.to_dict()))
 
 
 @router.post("/alterar/{id_servidor}")

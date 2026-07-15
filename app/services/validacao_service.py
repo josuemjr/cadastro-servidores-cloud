@@ -72,14 +72,17 @@ class ValidacaoService:
 
         return True
 
-    def verificar_pendencias(self, apenas_docentes_disciplina: bool = False) -> list[dict]:
-        """Retorna uma linha por servidor, com todas as pendências agregadas.
-
-        Sempre relê o cadastro do disco para refletir inclusões/alterações recentes.
-        """
-        self.servidores.invalidar_cache()
+    def verificar_pendencias(
+        self,
+        apenas_docentes_disciplina: bool = False,
+        servidores: list[Servidor] | None = None,
+    ) -> list[dict]:
+        """Retorna uma linha por servidor, com todas as pendências agregadas."""
+        if servidores is None:
+            self.servidores.invalidar_cache()
+            servidores = self.servidores.get_all()
         resultado: list[dict] = []
-        for srv in self.servidores.get_all():
+        for srv in servidores:
             itens: list[str] = []
             for campo in PENDENCIAS_CAMPOS:
                 if not self._deve_verificar(srv, campo):
@@ -99,6 +102,10 @@ class ValidacaoService:
             })
         resultado.sort(key=lambda row: (row.get("servidor") or "").casefold())
         return resultado
+
+    def contar_pendencias(self, servidores: list[Servidor] | None = None) -> int:
+        pends = self.verificar_pendencias(servidores=servidores)
+        return sum(int(p.get("total") or 0) for p in pends)
 
     def validar_servidor(self, data: dict) -> list[str]:
         erros = []
