@@ -2,20 +2,15 @@
 {% from "macros.html" import page_header, modulo_card, flash_messages %}
 {% block title %}Backup - {{ app_name }}{% endblock %}
 {% block content %}
-{% call page_header('bi-cloud-arrow-up', 'Backup', 'Cópias de segurança do cadastro') %}
-    <form method="post" action="/backup/criar" class="d-inline">
-        <button type="submit" class="btn-backup"><i class="bi bi-plus"></i> Backup JSON</button>
-    </form>
+{% call page_header('bi-cloud-arrow-up', 'Backup', 'Cópias de segurança do cadastro (PostgreSQL)') %}
     <form method="post" action="/backup/criar-excel" class="d-inline">
         <button type="submit" class="btn-excel"><i class="bi bi-file-earmark-excel"></i> Backup Excel</button>
     </form>
 {% endcall %}
 
 {% set ok = request.query_params.get('ok') %}
-{% if ok == 'dados' %}
-{{ flash_messages(msg='Backup JSON criado com sucesso.') }}
-{% elif ok == 'excel' %}
-{{ flash_messages(msg='Planilha Excel gerada: ' ~ request.query_params.get('arquivo', '') ~ ' (pasta backups/).') }}
+{% if ok == 'excel' %}
+{{ flash_messages(msg='Planilha Excel gerada: ' ~ request.query_params.get('arquivo', '') ~ '.') }}
 {% elif ok == 'excluido' %}
 {{ flash_messages(msg='Backup excluído com sucesso.') }}
 {% elif ok %}
@@ -23,7 +18,7 @@
 {% endif %}
 {{ flash_messages(erro=request.query_params.get('erro') or '') }}
 
-{{ flash_messages(info='JSON — recuperação rápida do sistema (gerado automaticamente a cada alteração). Excel — cópia de segurança legível/externa (automática no máximo 1× por hora; botão acima força imediato).') }}
+{{ flash_messages(info='Os dados ficam no PostgreSQL. Use o Backup Excel para cópia legível/externa (automática no máximo 1× por hora; o botão acima força a geração imediata).') }}
 
 {% if excel_status %}
 {% if excel_status.pendente %}
@@ -54,7 +49,7 @@
             <td>{{ b.data }}</td>
             <td>{{ b.hora }}</td>
             <td>{{ b.tamanho_kb }}</td>
-            <td class="td-acoes">
+            <td class="td-acoes text-end">
                 <div class="acoes-inline" role="group" aria-label="Ações">
                 <a href="/backup/download/{{ b.nome }}" class="btn-table btn-table-baixar" title="Baixar"><i class="bi bi-download"></i></a>
                 <form method="post" action="/backup/excluir" class="d-inline"

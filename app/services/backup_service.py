@@ -423,23 +423,9 @@ class BackupService:
                 })
             except ValueError:
                 continue
-        for d in sorted(self.settings.backups_dir.glob("dados_*"), reverse=True):
-            if not d.is_dir():
-                continue
-            try:
-                ts_str = d.name.replace("dados_", "")
-                ts = datetime.strptime(ts_str, "%Y%m%d_%H%M%S")
-                tamanho = sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
-                backups.append({
-                    "nome": d.name,
-                    "tipo": "Dados JSON",
-                    "data": ts.strftime("%d/%m/%Y"),
-                    "hora": ts.strftime("%H:%M:%S"),
-                    "tamanho_kb": round(tamanho / 1024, 1),
-                    "baixavel": True,
-                })
-            except ValueError:
-                continue
+        # Pastas dados_* (export interno local) não entram na lista da UI —
+        # a tela de Backup é focada em Excel. Download/exclusão por nome ainda
+        # funcionam via resolver_caminho_backup se necessário.
         backups.sort(key=lambda b: (b["data"], b["hora"]), reverse=True)
         return backups
 

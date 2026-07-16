@@ -35,13 +35,9 @@ async def backup_page(request: Request, user=Depends(require_permission("backup"
 
 
 @router.post("/criar")
-async def criar_backup_manual(user=Depends(require_permission("backup"))):
-    backup_service.criar_backup_dados()
-    return RedirectResponse("/backup/?ok=dados", status_code=303)
-
-
 @router.post("/criar-excel")
 async def criar_backup_excel(user=Depends(require_permission("backup"))):
+    """Gera Backup Excel. /criar mantém compatibilidade com links antigos."""
     try:
         dest = backup_service.criar_backup_excel_cadastro()
         return RedirectResponse(f"/backup/?ok=excel&arquivo={quote(dest.name)}", status_code=303)

@@ -40,7 +40,7 @@ Visualize todos os dados, gere PDF ou imprima
 - **Prontuário Funcional**: Receber/enviar prontuários (transferência/remoção), histórico, Excel e PDF
 - **Vantagens Funcionais**: ATS, Licença-Prêmio, painel e parâmetros legais
 - **Banco de Horas**: Saldo inicial, créditos, débitos, consulta e extrato
-- **Protocolo SEI**: Controle de protocolos enviados e recebidos (JSON; Excel só como backup)
+- **Protocolo SEI**: Controle de protocolos enviados e recebidos (PostgreSQL; Excel como backup)
 - **Pendências**: Campos obrigatórios vazios
 
 ### Prontuário Funcional
@@ -83,7 +83,7 @@ Todos disponíveis em PDF com cabeçalho institucional.
 
 ## Backup
 
-Backups automáticos antes de cada alteração. Retenção: 90 dias.
+Os dados ficam no PostgreSQL. Na tela **Backup**, use **Backup Excel** para cópia legível/externa (automática no máximo 1× por hora; o botão força geração imediata). Retenção: 90 dias.
 
 ## Auditoria
 

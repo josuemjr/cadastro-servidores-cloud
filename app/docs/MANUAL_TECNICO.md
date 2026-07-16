@@ -13,7 +13,7 @@ Apresentação (Templates/Routers)
         ↓
     PostgreSQL (SQLAlchemy)
         ↓
-    Backup JSON/Excel opcional (exportação)
+    Backup Excel opcional (exportação)
 ```
 
 ## Estrutura de Pastas
@@ -31,7 +31,7 @@ cadastro-servidores/
 │   ├── templates/           # Jinja2 HTML
 │   ├── static/              # CSS, JS, imagens
 │   ├── excel/               # Modelo Excel opcional (export formatado)
-│   ├── backups/             # Backups JSON e Excel
+│   ├── backups/             # Backups Excel (e export interno local)
 │   ├── logs/                # Logs estruturados
 │   ├── data/                # Artefatos legados / migração (não é fonte da verdade)
 │   └── tests/               # Testes pytest
@@ -44,8 +44,8 @@ cadastro-servidores/
 ## Fluxo de Dados
 
 1. **Leitura/escrita do cadastro**: `ServidorService` → PostgreSQL (tabela `servidores`)
-2. **Backup JSON**: automático a cada inclusão/alteração/exclusão (`backups/dados_*`)
-3. **Backup Excel**: automático com throttle (~1 h) e manual em `/backup/`
+2. **Backup Excel**: automático com throttle (~1 h) e manual em `/backup/` (UI)
+3. **Export interno local** (`backups/dados_*`): só em runtime local (disco persistente); oculto na UI de nuvem
 4. **Exclusão lógica**: campo `ativo` (servidores, SEI, pedagógico, banco de horas, estoque)
 5. **Auditoria**: tabela `auditoria` no PostgreSQL
 6. **Restauração de emergência**: importação Excel em Configurações (exige digitar `RESTAURAR`; substitui a tabela `servidores`)
@@ -76,7 +76,7 @@ Colunas B (2) em diante — ver `app/core/constants.py` (`COL`)
 | `/pendencias/` | Validação de dados |
 | `/auditoria/` | Log de operações |
 | `/usuarios/` | Gestão de usuários |
-| `/backup/` | Backups JSON e Excel |
+| `/backup/` | Backup Excel (exportação) |
 
 ## APIs JSON
 
@@ -86,22 +86,22 @@ Colunas B (2) em diante — ver `app/core/constants.py` (`COL`)
 
 | Serviço | Responsabilidade |
 |---------|------------------|
-| `ServidorService` | CRUD do cadastro em JSON (escrita atômica) |
-| `ProtocoloSeiService` | CRUD Protocolo SEI em JSON + backup Excel |
-| `ProntuarioFuncionalService` | CRUD recebimento/envio de prontuários em JSON |
+| `ServidorService` | CRUD do cadastro em PostgreSQL |
+| `ProtocoloSeiService` | CRUD Protocolo SEI em PostgreSQL + backup Excel |
+| `ProntuarioFuncionalService` | CRUD recebimento/envio de prontuários (PostgreSQL) |
 | `VantagensFuncionaisService` | ATS, LP e parâmetros (módulo isolado) |
 | `BancoHorasService` | Banco de horas (módulo isolado; saldo em minutos) |
-| `ExcelExportService` | Exportação JSON → Excel (backup) |
+| `ExcelExportService` | Exportação PostgreSQL → Excel (backup) |
 | `ExcelService` | Leitura de planilha (restauração/importação; escrita direta desativada) |
-| `BackupService` | Backups JSON/Excel com retenção 90 dias |
-| `AuditoriaService` | Eventos append-only em `auditoria.ndjson` |
+| `BackupService` | Backup Excel na UI; export interno local opcional; retenção 90 dias |
+| `AuditoriaService` | Eventos na tabela `auditoria` (PostgreSQL) |
 | `DashboardService` | KPIs e gráficos |
 | `PDFService` | Geração ReportLab (`app/services/pdf/`) |
 | `ValidacaoService` | Pendências |
 | `RelatorioService` | Dados para relatórios |
 | `UsuarioService` | Autenticação e usuários |
 
-Persistência: `app/core/json_io.py` (`atomic_json_write` + file lock).
+Persistência principal: PostgreSQL via SQLAlchemy. `app/core/json_io.py` permanece para artefatos/export local.
 
 ### Escola estável (produção)
 
