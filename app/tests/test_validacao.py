@@ -121,3 +121,13 @@ def test_validar_servidor_sem_nome():
     service = ValidacaoService()
     erros = service.validar_servidor({})
     assert "Nome é obrigatório" in erros
+
+
+def test_validar_servidor_apenas_nome_ok(clean_db, tmp_dirs):
+    """Inclusão/alteração não exige todos os campos — só o nome."""
+    from app.services.servidor_service import ServidorService
+
+    svc = ServidorService(tmp_dirs)
+    validacao = ValidacaoService(servidor_service=svc)
+    erros = validacao.validar_servidor({"nome": "SERVIDOR PARCIAL"})
+    assert erros == []

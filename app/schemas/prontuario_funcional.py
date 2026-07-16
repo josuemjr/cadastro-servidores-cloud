@@ -4,7 +4,13 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.core.formatters import cpf_valido, formatar_cpf, normalizar_cpf_digitos
 
-MOTIVOS = ("Transferência de sede", "Remoção")
+MOTIVOS = (
+    "Transferência de sede",
+    "Remoção",
+    "Admissão",
+    "Contratação",
+    "Nomeação",
+)
 STATUS_REGISTRADO = "registrado"
 STATUS_CONFIRMADO = "confirmado"
 STATUS_OPCOES = (STATUS_REGISTRADO, STATUS_CONFIRMADO)
@@ -53,5 +59,8 @@ class ProntuarioFuncionalForm(BaseModel):
         if not v:
             return ""
         if v not in MOTIVOS:
-            raise ValueError("Motivo inválido. Use Transferência de sede ou Remoção.")
+            raise ValueError(
+                "Motivo inválido. Use Transferência de sede, Remoção, "
+                "Admissão, Contratação ou Nomeação."
+            )
         return v

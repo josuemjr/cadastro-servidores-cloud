@@ -10,6 +10,7 @@ from app.services.idade_service import (
     calcular_idade_atual,
     calcular_idade_proximo_aniversario,
     calcular_idades,
+    dias_ate_proximo_aniversario,
     proximo_aniversario,
     servidor_para_aniversariante,
 )
@@ -61,6 +62,16 @@ class TestCalcularIdades:
         prox = proximo_aniversario(nasc, date(2025, 3, 1))
         assert prox == date(2026, 2, 28)
 
+    def test_dias_faltam_hoje(self):
+        assert dias_ate_proximo_aniversario(date(1981, 7, 9), REF) == 0
+
+    def test_dias_faltam_amanha(self):
+        assert dias_ate_proximo_aniversario(date(1981, 7, 10), REF) == 1
+
+    def test_dias_faltam_ja_passou(self):
+        # 05/07 já passou → próximo em 2027-07-05
+        assert dias_ate_proximo_aniversario(date(1981, 7, 5), REF) == 361
+
 
 class TestServidorParaAniversariante:
     def test_servidor_ativo(self):
@@ -75,6 +86,7 @@ class TestServidorParaAniversariante:
         assert item["idade_completar"] == 70
         assert item["ano_completar"] == 2026
         assert item["completar_exibicao"] == "70 em 2026"
+        assert item["dias_faltam"] == 1
 
     def test_servidor_inativo_excluido(self):
         srv = Servidor(

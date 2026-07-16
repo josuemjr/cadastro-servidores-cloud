@@ -48,7 +48,7 @@ CAMPOS_LISTA = {
 
 _SERVIDOR_COLS = {c.name for c in ServidorRow.__table__.columns}
 _CACHE_TTL_LOCAL = 45.0
-_CACHE_TTL_CLOUD = 300.0
+_CACHE_TTL_CLOUD = 600.0
 
 _COLS_LISTAGEM = (
     ServidorRow.id_servidor,

@@ -33,6 +33,8 @@ def build_template_context(
 ) -> dict[str, Any]:
     """Contexto Jinja unificado (app, escola, permissões, extras)."""
     settings = get_settings()
+    from app.core.auto_shutdown import is_enabled as auto_shutdown_enabled
+
     ctx: dict[str, Any] = {
         "app_name": _corrigir_texto_utf8(settings.app_name),
         "school_name": _corrigir_texto_utf8(settings.school_name),
@@ -40,6 +42,7 @@ def build_template_context(
             getattr(settings, "school_city", None) or "Campinas - São Paulo"
         ),
         "read_only": False,
+        "auto_shutdown": auto_shutdown_enabled(),
     }
     if request is not None:
         ctx["request"] = request
@@ -91,6 +94,9 @@ def render(
         for key in ("app_name", "school_name", "school_city"):
             if isinstance(raw.get(key), str):
                 raw[key] = _corrigir_texto_utf8(raw[key])
+    if "auto_shutdown" not in raw:
+        from app.core.auto_shutdown import is_enabled as auto_shutdown_enabled
+        raw["auto_shutdown"] = auto_shutdown_enabled()
     if "csrf_token" not in raw:
         csrf = _resolve_csrf_token(request)
         if csrf:

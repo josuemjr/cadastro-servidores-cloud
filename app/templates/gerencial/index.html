@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% from "macros.html" import page_header, tabela_modulo, modulo_card %}
-{% block title %}Gerencial - {{ app_name }}{% endblock %}
+{% block title %}Contatos - {{ app_name }}{% endblock %}
 {% block content %}
-{% call page_header('bi-briefcase', 'Relatório Gerencial', 'Contatos e dados administrativos dos servidores') %}
+{% call page_header('bi-briefcase', 'Contatos', 'Contatos e dados administrativos dos servidores') %}
     <a href="/gerencial/pdf?aba={{ aba }}{% if q %}&q={{ q | urlencode }}{% endif %}" class="btn-pdf" target="_blank"><i class="bi bi-file-pdf"></i> Exportar PDF</a>
 {% endcall %}
 
 <div class="filter-toolbar gerencial-toolbar mb-3">
-    <div class="gerencial-toolbar-exibir" aria-label="Seções do relatório gerencial">
+    <div class="gerencial-toolbar-exibir" aria-label="Seções de contatos">
         <span class="filter-toolbar-label">Exibir</span>
         <a href="/gerencial/?aba=contato{% if q %}&q={{ q | urlencode }}{% endif %}" class="filter-chip {% if aba == 'contato' %}active{% endif %}">Contato geral</a>
         <a href="/gerencial/?aba=por_servidor{% if q %}&q={{ q | urlencode }}{% endif %}" class="filter-chip {% if aba == 'por_servidor' %}active{% endif %}">Por Servidor (funcionários)</a>

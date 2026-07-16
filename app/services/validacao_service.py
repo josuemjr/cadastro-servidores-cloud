@@ -20,7 +20,7 @@ class ValidacaoService:
 
     _pendencias_cache: list[dict] | None = None
     _pendencias_cache_ts: float = 0.0
-    _PENDENCIAS_TTL = 300.0
+    _PENDENCIAS_TTL = 600.0
 
     def __init__(self, servidor_service: ServidorService | None = None):
         self.servidores = servidor_service or get_servidor_service()
@@ -107,14 +107,18 @@ class ValidacaoService:
         """Garante disciplina/turma/turno alinhados ao módulo Pedagógico."""
         if not srv.is_docente or self._sem_atribuicao(srv):
             return []
+        # Só valida o que já foi preenchido — campos vazios vão para Pendências
+        if not (srv.disciplina or srv.turma or srv.turno):
+            return []
         erros: list[str] = []
         from app.services.pedagogico_service import PedagogicoService
 
         ped = PedagogicoService()
-        disciplinas = {d.casefold() for d in ped.get_disciplinas()}
-        if srv.disciplina and srv.disciplina.casefold() not in disciplinas:
-            erros.append("Disciplina não cadastrada no Pedagógico")
-        turmas = ped.get_turmas_registros()
+        if srv.disciplina:
+            disciplinas = {d.casefold() for d in ped.get_disciplinas()}
+            if srv.disciplina.casefold() not in disciplinas:
+                erros.append("Disciplina não cadastrada no Pedagógico")
+        turmas = ped.get_turmas_registros() if srv.turma else []
         if srv.turma:
             nomes = [t for t in turmas if (t.get("nome") or "").casefold() == srv.turma.casefold()]
             if not nomes:
@@ -128,9 +132,10 @@ class ValidacaoService:
                     erros.append("Turma/turno não correspondem a um registro do Pedagógico")
             elif len(nomes) > 1 and not srv.turno:
                 erros.append("Informe o turno para identificar a turma no Pedagógico")
-        turnos = {t.casefold() for t in ped.get_turnos()}
-        if srv.turno and srv.turno.casefold() not in turnos:
-            erros.append("Turno inválido (use as opções do Pedagógico)")
+        if srv.turno:
+            turnos = {t.casefold() for t in ped.get_turnos()}
+            if srv.turno.casefold() not in turnos:
+                erros.append("Turno inválido (use as opções do Pedagógico)")
         return erros
 
     def verificar_pendencias(
@@ -180,7 +185,10 @@ class ValidacaoService:
         modo: str = "incluir",
         id_servidor: str | None = None,
     ) -> list[str]:
-        """Validação unificada para incluir/alterar (formato + campos + CPF + pedagógico)."""
+        """Validação para incluir/alterar: nome, formatos e unicidade de CPF.
+
+        Campos incompletos não bloqueiam o salvamento — aparecem em Pendências.
+        """
         erros: list[str] = []
         if not data.get("nome"):
             erros.append("Nome é obrigatório")
@@ -195,7 +203,7 @@ class ValidacaoService:
             erros.append("Celular inválido (use o padrão (00) 00000-0000)")
 
         srv = self._dict_to_servidor_view(data, id_servidor=id_servidor)
-        erros.extend(self._erros_campos_obrigatorios(srv))
+        # Só valida consistência pedagógica dos campos já preenchidos
         erros.extend(self._erros_pedagogico(srv))
 
         digits = normalizar_cpf_digitos(cpf) if cpf else ""

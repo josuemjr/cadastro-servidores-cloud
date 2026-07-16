@@ -97,12 +97,31 @@ app = FastAPI(
 )
 
 from starlette.middleware.gzip import GZipMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request as StarletteRequest
+from starlette.responses import Response as StarletteResponse
 
 from app.core.csrf_middleware import CsrfMiddleware
 
 # CSRF antes do GZip para validar o body já parseável
 app.add_middleware(CsrfMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=500)
+
+
+class StaticCacheMiddleware(BaseHTTPMiddleware):
+    """Cache longo para /static na nuvem — reduz latência Oregon↔Brasil."""
+
+    async def dispatch(self, request: StarletteRequest, call_next):
+        response: StarletteResponse = await call_next(request)
+        path = request.url.path
+        if path.startswith("/static/") and response.status_code == 200:
+            response.headers.setdefault(
+                "Cache-Control", "public, max-age=86400, stale-while-revalidate=604800"
+            )
+        return response
+
+
+app.add_middleware(StaticCacheMiddleware)
 
 app.mount("/static", StaticFiles(directory=str(settings.static_dir)), name="static")
 templates = get_templates()

@@ -208,6 +208,8 @@ CARGOS_GERENCIAIS = {
 #   carga_suplementar, noturno — opcionais
 #   email_microsoft, email_google — opcionais (mantém e-mail pessoal)
 # Detalhes condicionais são avaliados no ValidacaoService.
+# Incluir/alterar no Cadastro NÃO exige estes campos — só o nome e formatos.
+# Pendências lista o que falta para completar o registro.
 PENDENCIAS_CAMPOS: list[str] = [
     # Dados pessoais
     "perfil",

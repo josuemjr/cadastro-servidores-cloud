@@ -183,6 +183,8 @@ function initDataTables() {
             language: dtLanguage,
             pageLength,
             order: isPendencias ? [[0, 'asc']] : [],
+            deferRender: true,
+            stateSave: false,
         };
         if (isPendencias) {
             options.lengthMenu = [
@@ -234,6 +236,8 @@ function initPrintHandlers() {
 }
 
 function initAutoShutdown() {
+    // Só envia heartbeat quando o servidor local usa AUTO_SHUTDOWN=1
+    if (document.documentElement.getAttribute('data-auto-shutdown') !== '1') return;
     const ping = () => {
         if (document.visibilityState === 'hidden') return;
         fetch('/api/heartbeat', { method: 'POST', keepalive: true }).catch(() => {});

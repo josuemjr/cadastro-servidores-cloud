@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-bs-theme="light">
+<html lang="pt-BR" data-bs-theme="light"{% if auto_shutdown is defined and auto_shutdown %} data-auto-shutdown="1"{% endif %}>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,11 +13,15 @@
         } catch (e) {}
     })();
     </script>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://cdn.datatables.net" crossorigin>
+    <link rel="preconnect" href="https://code.jquery.com" crossorigin>
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
     <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet" integrity="sha384-ok3J6xA9oQqai5C9ytYveFsBeKgoGk4T+NExsr6hoIKjZdv9SJcmx2mafwUWRNf9" crossorigin="anonymous">
-    <link href="/static/css/app.css?v=20260715n" rel="stylesheet">
-    <link href="/static/css/topbar.css?v=20260715n" rel="stylesheet">
+    <link href="/static/css/app.css?v=20260716a" rel="stylesheet">
+    <link href="/static/css/topbar.css?v=20260716a" rel="stylesheet">
     <link rel="icon" type="image/x-icon" href="/static/icon.ico">
     {% block extra_css %}{% endblock %}
 </head>
@@ -30,7 +34,7 @@
   {% elif path.startswith('/aniversariantes') %}{% set page_module = 'Aniversariantes' %}
   {% elif path.startswith('/pedagogico') %}{% set page_module = 'Pedagógico' %}
   {% elif path.startswith('/livro-ponto') %}{% set page_module = 'Livro Ponto' %}
-  {% elif path.startswith('/gerencial') %}{% set page_module = 'Gerencial' %}
+  {% elif path.startswith('/gerencial') %}{% set page_module = 'Contatos' %}
   {% elif path.startswith('/prontuario-funcional') %}{% set page_module = 'Prontuário Funcional' %}
   {% elif path.startswith('/vantagens-funcionais') %}{% set page_module = 'Vantagens Funcionais' %}
   {% elif path.startswith('/banco-de-horas') %}{% set page_module = 'Banco de Horas' %}
@@ -67,7 +71,7 @@
             <a href="/aniversariantes/" class="nav-item {% if request.url.path.startswith('/aniversariantes') %}active{% endif %}"><i class="bi bi-gift"></i> Aniversariantes</a>
             <a href="/pedagogico/" class="nav-item {% if request.url.path.startswith('/pedagogico') %}active{% endif %}"><i class="bi bi-book"></i> Pedagógico</a>
             <a href="/livro-ponto/" class="nav-item {% if request.url.path.startswith('/livro-ponto') %}active{% endif %}"><i class="bi bi-journal-text"></i> Livro Ponto</a>
-            <a href="/gerencial/" class="nav-item {% if request.url.path.startswith('/gerencial') %}active{% endif %}"><i class="bi bi-briefcase"></i> Gerencial</a>
+            <a href="/gerencial/" class="nav-item {% if request.url.path.startswith('/gerencial') %}active{% endif %}"><i class="bi bi-briefcase"></i> Contatos</a>
             <a href="/prontuario-funcional/" class="nav-item {% if request.url.path.startswith('/prontuario-funcional') %}active{% endif %}"><i class="bi bi-folder2-open"></i> Prontuário Funcional</a>
             <a href="/vantagens-funcionais/" class="nav-item {% if request.url.path.startswith('/vantagens-funcionais') %}active{% endif %}"><i class="bi bi-award"></i> Vantagens Funcionais</a>
             <a href="/banco-de-horas/" class="nav-item {% if request.url.path.startswith('/banco-de-horas') %}active{% endif %}"><i class="bi bi-clock-history"></i> Banco de Horas</a>
@@ -164,7 +168,7 @@
 <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js" integrity="sha384-Udt767MMeKelGRBxaCfxX88YDLbViYdQ7T/gkRoB197Jf+OviZ+lsaRAOpS/MIjf" crossorigin="anonymous"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js" integrity="sha384-PgPBH0hy6DTJwu7pTf6bkRqPlf/+pjUBExpr/eIfzszlGYFlF9Wi9VTAJODPhgCO" crossorigin="anonymous"></script>
-<script src="/static/js/app.js?v=20260715b"></script>
+<script src="/static/js/app.js?v=20260716a"></script>
 {% if csrf_token is defined and csrf_token %}
 <script>
 (function () {

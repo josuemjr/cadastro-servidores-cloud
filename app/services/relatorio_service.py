@@ -59,7 +59,7 @@ class RelatorioService:
 
     def gerencial(self) -> RelatorioConfig:
         return RelatorioConfig(
-            titulo="Relatório Gerencial — Contato geral",
+            titulo="Contatos — Contato geral",
             orientacao="landscape",
             colunas=[
                 ("nome", "Nome"),
@@ -84,7 +84,7 @@ class RelatorioService:
     def gerencial_por_servidor(self) -> RelatorioConfig:
         """Funcionários (perfil Servidor) com contatos de emergência em colunas separadas."""
         return RelatorioConfig(
-            titulo="Relatório Gerencial — Por Servidor (funcionários)",
+            titulo="Contatos — Por Servidor (funcionários)",
             orientacao="landscape",
             colunas=[
                 ("nome", "Nome"),
@@ -172,7 +172,8 @@ class RelatorioService:
                 ("cargo_funcao", "Cargo"), ("idade_atual", "Idade Atual"),
                 ("idade_completar", "Completará"),
                 ("ano_completar", "Ano"),
+                ("dias_faltam", "Faltam (dias)"),
             ],
             dados=dados,
-            larguras_peso=[0.8, 1.2, 4, 2.5, 1.2, 1.2, 1],
+            larguras_peso=[0.8, 1.2, 3.5, 2.2, 1.1, 1.1, 0.9, 1.2],
         )

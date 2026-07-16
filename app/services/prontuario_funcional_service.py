@@ -31,7 +31,7 @@ from app.services.backup_service import BackupService
 TipoMovimento = Literal["recebidos", "enviados"]
 
 ABAS = ("recebidos", "enviados", "historico")
-_PF_CACHE = TtlCache(300.0)
+_PF_CACHE = TtlCache(600.0)
 
 CAMPOS = (
     "nome",
@@ -119,6 +119,9 @@ class ProntuarioFuncionalService:
 
     def _apos_alteracao(self) -> None:
         self.invalidar_cache()
+        # Na nuvem o disco é efêmero — evita I/O síncrono no request.
+        if self.settings.is_cloud_runtime:
+            return
         try:
             self.backup_service.criar_backup_dados()
         except Exception as exc:
@@ -356,7 +359,7 @@ class ProntuarioFuncionalService:
         headers = [
             "ID", "Tipo", "Nome", "CPF", "Cargo/Função", "Unidade Escolar",
             "Motivo", "A partir de", "Status", "Confirmado em", "Confirmado por",
-            "Observações", "Usuário", "Registrado em",
+            "Observações", "Registrado em",
         ]
         ws.append(headers)
         for cell in ws[1]:
@@ -376,7 +379,6 @@ class ProntuarioFuncionalService:
                 item.get("confirmado_em"),
                 item.get("confirmado_por"),
                 item.get("observacoes"),
-                item.get("usuario"),
                 item.get("criado_em"),
             ])
         destino.parent.mkdir(parents=True, exist_ok=True)

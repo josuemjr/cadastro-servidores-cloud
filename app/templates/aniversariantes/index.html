@@ -21,7 +21,7 @@
     <thead>
         <tr>
             <th>Dia</th><th>Mês</th><th>Nome</th><th>Cargo</th>
-            <th>Idade Atual</th><th>Completará</th>
+            <th>Idade Atual</th><th>Completará</th><th>Faltam (dias)</th>
         </tr>
     </thead>
     <tbody>
@@ -33,6 +33,7 @@
             <td>{{ d.cargo_funcao }}</td>
             <td>{{ d.idade_atual }}</td>
             <td>{{ d.idade_completar }} <span class="text-muted">em {{ d.ano_completar }}</span></td>
+            <td>{{ d.dias_faltam }}</td>
         </tr>
         {% endfor %}
     </tbody>

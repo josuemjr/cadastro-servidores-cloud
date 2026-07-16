@@ -125,7 +125,6 @@ def _montar_relatorio(tipo: str, filtros: dict) -> RelatorioConfig:
         ("motivo", "Motivo"),
         ("a_partir_de", "Data entrada/saída"),
         ("status_label", "Status"),
-        ("usuario", "Usuário"),
     ]
     dados = []
     for item in itens:
@@ -138,8 +137,8 @@ def _montar_relatorio(tipo: str, filtros: dict) -> RelatorioConfig:
         orientacao="landscape",
         colunas=colunas if tipo == "historico" else [c for c in colunas if c[0] != "tipo_label"],
         dados=dados,
-        larguras_peso=[1.2, 2.8, 1.4, 1.8, 2.2, 1.6, 1.2, 1.2, 1.2] if tipo == "historico"
-        else [2.8, 1.4, 1.8, 2.2, 1.6, 1.2, 1.2, 1.2],
+        larguras_peso=[1.2, 2.8, 1.4, 1.8, 2.2, 1.6, 1.2, 1.2] if tipo == "historico"
+        else [2.8, 1.4, 1.8, 2.2, 1.6, 1.2, 1.2],
     )
 
 
@@ -210,6 +209,7 @@ async def historico_servidor(
         unidade="",
         data_ini="",
         data_fim="",
+        status="",
         msg=None,
         erro=None,
         historico_titulo=f"Movimentações de {nome}" if nome else "Histórico do servidor",

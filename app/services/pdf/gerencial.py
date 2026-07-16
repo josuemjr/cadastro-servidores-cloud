@@ -117,7 +117,7 @@ class GerencialMixin:
     def gerar_gerencial_por_turma_professor(
         self,
         grupos: list[dict],
-        titulo: str = "Relatório Gerencial — Por Turma e Professor",
+        titulo: str = "Contatos — Por Turma e Professor",
     ) -> bytes:
         """PDF com uma linha por turma; nomes, disciplinas e e-mails empilhados na célula."""
         buffer = io.BytesIO()

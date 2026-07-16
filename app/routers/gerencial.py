@@ -129,6 +129,6 @@ async def gerencial_pdf(
         config = replace(config, dados=dados)
         pdf = pdf_service.gerar_relatorio(config)
 
-    detalhe = f"PDF Gerencial — {_TITULOS_PDF.get(aba, aba)}"
+    detalhe = f"PDF Contatos — {_TITULOS_PDF.get(aba, aba)}"
     auditoria.registrar(user.username, user.ip, OperacaoAuditoria.EXPORTACAO, detalhes=detalhe)
     return StreamingResponse(iter([pdf]), media_type="application/pdf")

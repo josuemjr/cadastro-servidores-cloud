@@ -7,6 +7,7 @@
 {% set unidade_label = 'Unidade Escolar de Origem' if tipo_form == 'recebidos' else 'Unidade Escolar de Destino' %}
 {% set data_label = 'Data de entrada na escola' if tipo_form == 'recebidos' else 'Data de saída / transferência da escola' %}
 {% set status = status if status is defined else '' %}
+{% set detalhe_servidor = historico_titulo is defined and historico_titulo %}
 
 {% set cargos = (listas.get('cargo', []) if listas is defined and listas else []) %}
 {% call page_header('bi-folder2-open', 'Prontuário Funcional', 'Recebimento e envio de prontuários entre unidades escolares') %}
@@ -20,13 +21,13 @@
 
 <nav class="filter-toolbar module-tabs" aria-label="Tipos de movimentação">
     <span class="filter-toolbar-label">Movimentações</span>
-    <a href="?aba=recebidos" class="filter-chip {% if aba == 'recebidos' %}active{% endif %}">
+    <a href="/prontuario-funcional/?aba=recebidos" class="filter-chip {% if aba == 'recebidos' and not detalhe_servidor %}active{% endif %}">
         Receber prontuário <span class="badge bg-secondary">{{ counts.recebidos }}</span>
     </a>
-    <a href="?aba=enviados" class="filter-chip {% if aba == 'enviados' %}active{% endif %}">
+    <a href="/prontuario-funcional/?aba=enviados" class="filter-chip {% if aba == 'enviados' and not detalhe_servidor %}active{% endif %}">
         Enviar prontuário <span class="badge bg-secondary">{{ counts.enviados }}</span>
     </a>
-    <a href="?aba=historico" class="filter-chip {% if aba == 'historico' %}active{% endif %}">
+    <a href="/prontuario-funcional/?aba=historico" class="filter-chip {% if aba == 'historico' %}active{% endif %}">
         Histórico <span class="badge bg-secondary">{{ counts.historico }}</span>
     </a>
 </nav>
@@ -50,16 +51,21 @@
     <input type="date" name="data_ini" class="form-control" style="max-width:10rem" value="{{ data_ini }}" title="Período início">
     <input type="date" name="data_fim" class="form-control" style="max-width:10rem" value="{{ data_fim }}" title="Período fim">
     <button type="submit" class="btn btn-primary btn-sm">Filtrar</button>
-    {% if q or motivo or unidade or data_ini or data_fim or status %}
-    <a href="?aba={{ aba }}" class="btn btn-outline-secondary btn-sm" title="Limpar"><i class="bi bi-x-lg"></i></a>
+    {% if q or motivo or unidade or data_ini or data_fim or status or detalhe_servidor %}
+    <a href="/prontuario-funcional/?aba={{ aba }}" class="btn btn-outline-secondary btn-sm" title="Limpar"><i class="bi bi-x-lg"></i></a>
     {% endif %}
 </form>
 
-{% if historico_titulo %}
-{{ flash_messages(info=historico_titulo) }}
+{% if detalhe_servidor %}
+<div class="mb-3">
+    <a href="/prontuario-funcional/?aba=historico" class="btn btn-outline-secondary btn-sm mb-2">
+        <i class="bi bi-arrow-left"></i> Voltar ao histórico
+    </a>
+    {{ flash_messages(info=historico_titulo) }}
+</div>
 {% endif %}
 
-{% if pode_editar and aba in ('recebidos', 'enviados') %}
+{% if pode_editar and aba in ('recebidos', 'enviados') and not detalhe_servidor %}
 {% call modulo_card('mb-3') %}
 <h5 class="card-section-title">
     {% if editando %}
@@ -135,7 +141,7 @@
 {% endif %}
 
 {% call modulo_card() %}
-{% set n_cols = 9 %}
+{% set n_cols = 8 %}
 {% if aba == 'historico' %}
 {% set n_cols = n_cols + 2 %}
 {% elif pode_editar or pode_excluir %}
@@ -159,9 +165,8 @@
             <th>Motivo</th>
             <th>{% if aba == 'recebidos' %}Entrada{% elif aba == 'enviados' %}Saída{% else %}Data{% endif %}</th>
             <th>Status</th>
-            <th>Usuário</th>
             <th>Registro</th>
-            {% if (pode_editar or pode_excluir) and aba != 'historico' %}<th class="text-end">Ações</th>{% endif %}
+            {% if (pode_editar or pode_excluir) and aba != 'historico' and not detalhe_servidor %}<th class="text-end">Ações</th>{% endif %}
             {% if aba == 'historico' %}<th class="text-end">Histórico</th>{% endif %}
         </tr>
     </thead>
@@ -191,22 +196,27 @@
                 <span class="badge text-bg-warning">Registrado</span>
                 {% endif %}
             </td>
-            <td>{{ item.usuario or '—' }}</td>
             <td class="text-nowrap">{{ item.criado_em or '—' }}</td>
             {% if aba == 'historico' %}
             <td class="td-acoes">
                 <div class="acoes-inline" role="group" aria-label="Ações">
+                {% if item.cpf and not detalhe_servidor %}
                 <a href="/prontuario-funcional/historico/{{ item.cpf | replace('.', '') | replace('-', '') }}" class="btn-table btn-table-buscar" title="Histórico do servidor">
                     <i class="bi bi-clock-history"></i>
                 </a>
+                {% else %}
+                <span class="text-muted">—</span>
+                {% endif %}
                 </div>
             </td>
-            {% elif pode_editar or pode_excluir %}
+            {% elif (pode_editar or pode_excluir) and not detalhe_servidor %}
             <td class="td-acoes">
                 <div class="acoes-inline" role="group" aria-label="Ações">
+                {% if item.cpf %}
                 <a href="/prontuario-funcional/historico/{{ item.cpf | replace('.', '') | replace('-', '') }}" class="btn-table btn-table-buscar" title="Histórico">
                     <i class="bi bi-clock-history"></i>
                 </a>
+                {% endif %}
                 {% if pode_editar and item.status != 'confirmado' %}
                 <form method="post" action="/prontuario-funcional/confirmar/{{ tipo_item }}" class="d-inline"
                       data-confirm="Confirmar {% if tipo_item == 'recebidos' %}recebimento{% else %}envio{% endif %} do prontuário de {{ item.nome }}?"

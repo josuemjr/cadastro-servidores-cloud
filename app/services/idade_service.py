@@ -63,6 +63,17 @@ def calcular_idade_proximo_aniversario(
     return prox.year - nascimento.year
 
 
+def dias_ate_proximo_aniversario(
+    nascimento: date | None,
+    referencia: date | None = None,
+) -> int | None:
+    """Quantos dias faltam até o próximo aniversário (0 se for hoje)."""
+    if not nascimento:
+        return None
+    ref = referencia or today_br()
+    return (proximo_aniversario(nascimento, ref) - ref).days
+
+
 def calcular_idades(
     nascimento: date | None,
     referencia: date | None = None,
@@ -100,6 +111,7 @@ def servidor_para_aniversariante(
         return None
 
     nasc = servidor.nascimento
+    ref = referencia or today_br()
     return {
         "id_servidor": servidor.id_servidor,
         "dia": nasc.day,
@@ -111,4 +123,5 @@ def servidor_para_aniversariante(
         "idade_completar": idades.completar,
         "ano_completar": idades.ano_completar,
         "completar_exibicao": f"{idades.completar} em {idades.ano_completar}",
+        "dias_faltam": dias_ate_proximo_aniversario(nasc, ref),
     }
