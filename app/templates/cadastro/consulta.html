@@ -34,10 +34,11 @@
 
 {% call modulo_card() %}
 {% if servidores %}
-<table class="table table-hover datatable table-consulta-nowrap" id="tabelaServidores">
+<table class="table table-hover datatable table-consulta-nowrap" id="tabelaServidores"
+       data-default-order-column="0">
     <thead>
         <tr>
-            <th>ID</th><th>Nome</th><th>RG</th><th>CPF</th>
+            <th>Nome</th><th>CPF</th>
             <th>Perfil</th><th>Cargo</th><th>Cat.</th><th>Situação</th><th>Ações</th>
         </tr>
     </thead>
@@ -46,9 +47,7 @@
         {% set ativo = s.ativo if s.ativo is defined else true %}
         <tr class="{% if not ativo %}table-row-inativo{% endif %}"
             data-busca="{{ (s.id_servidor ~ ' ' ~ (s.nome or '') ~ ' ' ~ (s.cpf or '')) | lower }}">
-            <td>{{ s.id_servidor }}</td>
             <td>{{ s.nome }}</td>
-            <td>{{ s.rg | fmt_rg(s.dig) or '—' }}</td>
             <td>{{ s.cpf | fmt_valor('cpf') or '—' }}</td>
             <td>{{ s.perfil | fmt_texto }}</td>
             <td>{{ s.cargo_funcao | fmt_texto }}</td>

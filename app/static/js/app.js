@@ -179,10 +179,14 @@ function initDataTables() {
         if (isMatriz) pageLength = 50;
         if (isPendencias) pageLength = -1;
 
+        const defaultOrderColumn = Number.parseInt(this.dataset.defaultOrderColumn, 10);
+        const defaultOrder = Number.isInteger(defaultOrderColumn)
+            ? [[defaultOrderColumn, 'asc']]
+            : [];
         const options = {
             language: dtLanguage,
             pageLength,
-            order: isPendencias ? [[0, 'asc']] : [],
+            order: isPendencias ? [[0, 'asc']] : defaultOrder,
             deferRender: true,
             stateSave: false,
         };

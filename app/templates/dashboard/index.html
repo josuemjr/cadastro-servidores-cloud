@@ -9,37 +9,6 @@
 </div>
 
 <section class="dashboard-section">
-    <h2 class="dashboard-section-title"><i class="bi bi-lightning-charge"></i> Atalhos</h2>
-    <div class="dashboard-map kpi-grid">
-        <a href="/cadastro/" class="dashboard-map-card kpi-card kpi-primary">
-            <div class="kpi-icon"><i class="bi bi-people"></i></div>
-            <div class="kpi-value">{{ dashboard.kpis.total_servidores }}</div>
-            <div class="kpi-label">Cadastro</div>
-        </a>
-        <a href="/pendencias/" class="dashboard-map-card kpi-card kpi-warning">
-            <div class="kpi-icon"><i class="bi bi-exclamation-triangle"></i></div>
-            <div class="kpi-value">{{ pendencias_total | default(0) }}</div>
-            <div class="kpi-label">Pendências</div>
-        </a>
-        <a href="/aniversariantes/" class="dashboard-map-card kpi-card kpi-info">
-            <div class="kpi-icon"><i class="bi bi-gift"></i></div>
-            <div class="kpi-value">{{ dashboard.kpis.total_aniversariantes_mes }}</div>
-            <div class="kpi-label">Aniversariantes</div>
-        </a>
-        <a href="/prontuario-funcional/" class="dashboard-map-card kpi-card kpi-success">
-            <div class="kpi-icon"><i class="bi bi-folder2-open"></i></div>
-            <div class="kpi-value">→</div>
-            <div class="kpi-label">Prontuário</div>
-        </a>
-        <a href="/vantagens-funcionais/" class="dashboard-map-card kpi-card kpi-teal">
-            <div class="kpi-icon"><i class="bi bi-award"></i></div>
-            <div class="kpi-value">→</div>
-            <div class="kpi-label">Vantagens</div>
-        </a>
-    </div>
-</section>
-
-<section class="dashboard-section mt-4">
     <h2 class="dashboard-section-title"><i class="bi bi-grid-3x3-gap"></i> Indicadores principais</h2>
     <div class="kpi-grid dashboard-kpi-grid">
         {% set kpis = [
@@ -57,6 +26,7 @@
             ('Gerente', dashboard.kpis.total_gerentes, 'bi-briefcase', 'dark'),
             ('AOEs', dashboard.kpis.total_aoe, 'bi-building', 'secondary'),
             ('Aniversariantes no mês', dashboard.kpis.total_aniversariantes_mes, 'bi-gift', 'warning'),
+            ('Pendências', pendencias_total | default(0), 'bi-exclamation-triangle', 'warning'),
         ] %}
         {% for label, value, icon, color in kpis %}
         <div class="kpi-card kpi-{{ color }}">
