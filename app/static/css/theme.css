@@ -1,8 +1,8 @@
 /* Tema institucional — claro / escuro via data-bs-theme */
 :root {
     --sidebar-width: 268px;
-    /* Altura única: sidebar-header e topbar (linhas alinhadas) */
-    --topbar-height: 76px;
+    /* Altura única das duas faixas superiores (linhas alinhadas) */
+    --topbar-height: 72px;
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 16px;
