@@ -244,13 +244,18 @@ html { font-size: clamp(14px, 0.85vw + 12px, 16px); }
     vertical-align: middle;
 }
 
-/* Coluna de ações — botões padronizados */
+/* Coluna de ações — botões padronizados, alinhados à direita com o cabeçalho */
 .td-acoes,
 td.acoes-usuario,
 .table td.acoes-cell {
     width: 1%;
     white-space: nowrap;
     vertical-align: middle !important;
+    text-align: end !important;
+}
+th.text-end,
+.table thead th.text-end {
+    text-align: end !important;
 }
 .acoes-inline,
 .td-acoes .acoes-inline,
@@ -261,6 +266,7 @@ td.acoes-usuario,
     align-items: center;
     justify-content: flex-end;
     gap: 0.35rem;
+    margin-left: auto;
 }
 .acoes-inline > form,
 .acoes-usuario > form,

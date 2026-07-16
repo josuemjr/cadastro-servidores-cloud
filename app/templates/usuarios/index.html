@@ -75,16 +75,16 @@
 
                 </td>
 
-                <td class="td-acoes acoes-usuario">
+                <td class="td-acoes acoes-usuario text-end">
                     <div class="acoes-inline" role="group" aria-label="Ações">
-                    <a href="/usuarios/{{ u.username }}" class="btn-table btn-table-ver" title="Ver dados"><i class="bi bi-eye"></i></a>
-                    <a href="/usuarios/{{ u.username }}/alterar" class="btn-table btn-table-editar" title="Alterar"><i class="bi bi-pencil"></i></a>
-                    {% if u.username != 'admin' %}
-                    <form method="post" action="/usuarios/{{ u.username }}/excluir" class="d-inline"
-                          data-confirm="Excluir o usuário {{ u.username }}?">
-                        <button type="submit" class="btn-table btn-table-excluir" title="Excluir"><i class="bi bi-trash"></i></button>
-                    </form>
-                    {% endif %}
+                        <a href="/usuarios/{{ u.username }}" class="btn-table btn-table-ver" title="Ver dados"><i class="bi bi-eye"></i></a>
+                        <a href="/usuarios/{{ u.username }}/alterar" class="btn-table btn-table-editar" title="Alterar"><i class="bi bi-pencil"></i></a>
+                        {% if u.username != 'admin' %}
+                        <form method="post" action="/usuarios/{{ u.username }}/excluir" class="d-inline"
+                              data-confirm="Excluir o usuário {{ u.username }}?">
+                            <button type="submit" class="btn-table btn-table-excluir" title="Excluir"><i class="bi bi-trash"></i></button>
+                        </form>
+                        {% endif %}
                     </div>
                 </td>
 
