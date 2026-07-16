@@ -78,10 +78,27 @@ def _reset_singletons() -> None:
 
 @pytest.fixture
 def clean_db():
-    """Trunca tabelas de dados, reinsere seeds e reinicia singletons."""
+    """Trunca tabelas de dados, reinsere seeds e reinicia singletons.
+
+    Segurança: só roda em banco de teste explícito (TEST_DATABASE_URL) ou
+    URL local contendo '_test' / 'localhost'/'127.0.0.1'. Nunca no Supabase/produção.
+    """
+    from app.core.config import get_settings
     from app.db.base import Base
     from app.db.bootstrap import bootstrap_database
     from app.db.session import get_engine
+
+    settings = get_settings()
+    url = (settings.database_url or os.environ.get("DATABASE_URL") or "").lower()
+    test_url = (os.environ.get("TEST_DATABASE_URL") or "").lower()
+    permitido = bool(test_url) or ("_test" in url) or (
+        ("localhost" in url or "127.0.0.1" in url) and "supabase" not in url
+    )
+    if "supabase.com" in url or "onrender.com" in url or not permitido:
+        pytest.skip(
+            "clean_db bloqueado: DATABASE_URL parece produção/Supabase. "
+            "Defina TEST_DATABASE_URL apontando para um banco de teste isolado."
+        )
 
     engine = get_engine()
     table_names = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
