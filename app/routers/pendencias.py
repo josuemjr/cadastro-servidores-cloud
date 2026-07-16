@@ -1,7 +1,5 @@
 """Router pendências."""
 
-from datetime import datetime
-
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
@@ -10,6 +8,7 @@ from app.core.constants import OperacaoAuditoria
 from app.core.dependencies import require_permission
 from app.core.jinja_env import get_templates
 from app.core.templates_helper import build_template_context, render
+from app.core.timeutil import now_br, stamp_br
 from app.services.auditoria_service import AuditoriaService
 from app.services.pdf_service import PDFService
 from app.services.relatorio_service import RelatorioService
@@ -50,7 +49,7 @@ async def pendencias_page(request: Request, user=Depends(require_permission("con
             user,
             dados=dados,
             atualizado_agora=bool(atualizado),
-            gerado_em=datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+            gerado_em=stamp_br(),
         ),
     )
     return _no_cache_headers(response)
@@ -65,7 +64,7 @@ async def pendencias_api(user=Depends(require_permission("consultar"))):
             "total_servidores": len(dados),
             "total_pendencias": sum(int(d.get("total") or 0) for d in dados),
             "dados": dados,
-            "gerado_em": datetime.now().isoformat(timespec="seconds"),
+            "gerado_em": now_br().isoformat(timespec="seconds"),
         },
         headers={
             "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",

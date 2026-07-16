@@ -5,6 +5,8 @@ consistência, inclusive após inclusões, alterações ou exclusões no Excel.
 """
 
 from datetime import date
+
+from app.core.timeutil import today_br
 from typing import NamedTuple
 
 from app.core.constants import MESES
@@ -30,7 +32,7 @@ def _data_aniversario(ano: int, nascimento: date) -> date:
 
 def proximo_aniversario(nascimento: date, referencia: date | None = None) -> date:
     """Retorna a data do próximo aniversário a partir da referência."""
-    ref = referencia or date.today()
+    ref = referencia or today_br()
     candidato = _data_aniversario(ref.year, nascimento)
     if candidato < ref:
         candidato = _data_aniversario(ref.year + 1, nascimento)
@@ -44,7 +46,7 @@ def calcular_idade_atual(
     """Idade em anos completos na data de referência."""
     if not nascimento:
         return None
-    ref = referencia or date.today()
+    ref = referencia or today_br()
     aniversario_ja_passou = (ref.month, ref.day) >= (nascimento.month, nascimento.day)
     return ref.year - nascimento.year - (0 if aniversario_ja_passou else 1)
 
@@ -56,7 +58,7 @@ def calcular_idade_proximo_aniversario(
     """Idade que o servidor completará no próximo aniversário."""
     if not nascimento:
         return None
-    ref = referencia or date.today()
+    ref = referencia or today_br()
     prox = proximo_aniversario(nascimento, ref)
     return prox.year - nascimento.year
 
@@ -68,7 +70,7 @@ def calcular_idades(
     """Calcula idade atual e idade no próximo aniversário."""
     if not nascimento:
         return None
-    ref = referencia or date.today()
+    ref = referencia or today_br()
     atual = calcular_idade_atual(nascimento, ref)
     prox = proximo_aniversario(nascimento, ref)
     completar = prox.year - nascimento.year

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import datetime
+
+from app.core.timeutil import now_utc
 from typing import Any
 
 from sqlalchemy import func, or_, select
@@ -36,7 +38,7 @@ class EstoqueService:
 
     @staticmethod
     def _now() -> datetime:
-        return datetime.now(timezone.utc)
+        return now_utc()
 
     def _next_id(self, prefix: str, pattern: str, ids: list[str]) -> str:
         max_num = 0

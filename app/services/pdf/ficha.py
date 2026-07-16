@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import io
 from datetime import datetime
+
+from app.core.timeutil import now_br, stamp_br
 from typing import Any
 from xml.sax.saxutils import escape
 
@@ -160,7 +162,7 @@ class FichaMixin:
 
     def _cabecalho_ficha(self, dados: dict, largura: float) -> list:
         escola = self.settings.school_name or ""
-        now = datetime.now().strftime("%d/%m/%Y %H:%M")
+        now = stamp_br("%d/%m/%Y %H:%M")
         id_srv = self._valor_ficha(dados, "id_servidor")
         perfil = self._valor_ficha(dados, "perfil")
         nome = self._valor_ficha(dados, "nome")
@@ -298,7 +300,7 @@ class FichaMixin:
         canvas.line(FICHA_MARGIN, y + 7, A4[0] - FICHA_MARGIN, y + 7)
         canvas.setFont("Helvetica", 5.8)
         canvas.setFillColor(FICHA_COR_LABEL)
-        now = datetime.now()
+        now = now_br()
         canvas.drawString(
             FICHA_MARGIN, y,
             f"{self.settings.school_name}",

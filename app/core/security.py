@@ -1,7 +1,9 @@
 """Segurança: hash de senhas, sessões e CSRF."""
 
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime
+
+from app.core.timeutil import now_utc
 from typing import Any
 
 import bcrypt
@@ -30,7 +32,7 @@ def _serializer() -> URLSafeTimedSerializer:
 
 def create_session_token(data: dict[str, Any]) -> str:
     """Cria token de sessão assinado."""
-    payload = {**data, "created_at": datetime.now(timezone.utc).isoformat()}
+    payload = {**data, "created_at": now_utc().isoformat()}
     return _serializer().dumps(payload)
 
 

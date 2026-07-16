@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
+
+from app.core.timeutil import now_br, stamp_br
 from pathlib import Path
 from typing import Any
 
@@ -108,7 +110,7 @@ class BancoHorasService:
     def _next_id(self, prefix: str) -> str:
         data = self._load()
         todos = data["contas"] + data["movimentos"]
-        hoje = datetime.now().strftime("%Y%m%d")
+        hoje = now_br().strftime("%Y%m%d")
         base = f"{prefix}-{hoje}-"
         max_n = 0
         for item in todos:
@@ -189,7 +191,7 @@ class BancoHorasService:
         minutos = parse_horas_para_minutos(payload.get("saldo_inicial"))
         if minutos < 0:
             raise ValueError("Saldo inicial não pode ser negativo")
-        now = datetime.now()
+        now = now_br()
         reg = {
             "id": self._next_id("BH-CTA"),
             "nome": str(payload.get("nome") or "").strip().upper(),
@@ -244,7 +246,7 @@ class BancoHorasService:
             "saldo_inicial_minutos": minutos,
             "data_referencia": data_ref,
             "observacoes": str(payload.get("observacoes") or "").strip(),
-            "atualizado_em": datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+            "atualizado_em": stamp_br(),
             "atualizado_por": usuario,
         }
         with session_scope() as session:
@@ -299,7 +301,7 @@ class BancoHorasService:
                 raise ValueError(
                     f"Débito maior que o saldo atual ({formatar_minutos(saldo)})"
                 )
-        now = datetime.now()
+        now = now_br()
         reg = {
             "id": self._next_id("BH-MOV"),
             "cpf": cpf,

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, Query, Request
@@ -15,6 +14,7 @@ from app.core.dependencies import require_permission
 from app.core.formatters import formatar_data
 from app.core.jinja_env import get_templates
 from app.core.templates_helper import build_template_context, render
+from app.core.timeutil import stamp_br
 from app.models.relatorios import RelatorioConfig
 from app.schemas.estoque import (
     ORIGENS_RECURSO,
@@ -45,7 +45,7 @@ def _status_item(item: dict) -> str:
 
 
 def _subtitulo_filtros(*, q: str, so_alerta: bool, tipo_item: str, categoria_id: str, total: int) -> str:
-    partes = [f"Gerado em {datetime.now().strftime('%d/%m/%Y %H:%M')}", f"{total} item(ns)"]
+    partes = [f"Gerado em {stamp_br('%d/%m/%Y %H:%M')}", f"{total} item(ns)"]
     if q:
         partes.append(f"Busca: {q}")
     if tipo_item:

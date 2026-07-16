@@ -14,11 +14,13 @@ from app.core.config import get_settings
 from app.core.formatters import formatar_data, formatar_data_input, formatar_rg, formatar_valor_exibicao
 from app.core.permissions import has_permission
 from app.core.strings import texto_exibicao, valor_formulario
+from app.core.timeutil import format_br
 
 
 def _register_filters(env) -> None:
     env.filters["fmt_data"] = formatar_data
     env.filters["fmt_data_input"] = formatar_data_input
+    env.filters["fmt_datetime"] = format_br
     env.filters["fmt_valor"] = formatar_valor_exibicao
     env.filters["fmt_rg"] = formatar_rg
     env.filters["fmt_texto"] = texto_exibicao

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from datetime import datetime
+
+from app.core.timeutil import now_br
 from typing import Any
 
 from reportlab.lib import colors
@@ -236,7 +238,7 @@ class LayoutMixin:
 
     def _header_footer(self, canvas, doc):
         canvas.saveState()
-        now = datetime.now()
+        now = now_br()
         w, h = A4
         logo_path = self.settings.base_dir / self.settings.school_logo
         if logo_path.exists():
@@ -262,7 +264,7 @@ class LayoutMixin:
 
     def _header_footer_landscape(self, canvas, doc):
         canvas.saveState()
-        now = datetime.now()
+        now = now_br()
         w, h = landscape(A4)
         canvas.setFont("Helvetica-Bold", 10)
         canvas.drawString(LANDSCAPE_MARGIN_LEFT, h - 1.35 * cm, self.settings.school_name)
@@ -283,7 +285,7 @@ class LayoutMixin:
     def _header_footer_matriz(self, canvas, doc):
         """Cabeçalho/rodapé compacto para matriz pedagógica."""
         canvas.saveState()
-        now = datetime.now()
+        now = now_br()
         w, h = landscape(A4)
         canvas.setFont("Helvetica-Bold", 9)
         canvas.drawString(MATRIZ_MARGIN_LEFT, h - 1.1 * cm, self.settings.school_name)

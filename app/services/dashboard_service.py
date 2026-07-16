@@ -4,6 +4,8 @@ import unicodedata
 from collections import Counter
 from datetime import date
 
+from app.core.timeutil import today_br
+
 from app.models.servidor import Servidor
 from app.schemas.dashboard import DashboardData, GraficoItem, KPIs
 from app.schemas.filtros import FiltroServidor
@@ -90,7 +92,7 @@ class DashboardService:
         return self.build_dashboard(servidores)
 
     def build_dashboard(self, servidores: list[Servidor]) -> DashboardData:
-        mes_atual = date.today().month
+        mes_atual = today_br().month
         kpis = KPIs(
             total_servidores=len(servidores),
             total_funcionarios=sum(1 for s in servidores if s.is_funcionario),

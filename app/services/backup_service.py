@@ -13,6 +13,7 @@ from sqlalchemy import select
 
 from app.core.config import Settings, get_settings
 from app.core.constants import LISTAS_GERENCIADAS
+from app.core.timeutil import now_br
 from app.db.models import (
     BackupMeta,
     BancoHorasConta,
@@ -121,12 +122,12 @@ class BackupService:
         from app.services.excel_export_service import ExcelExportService
 
         self.settings.backups_dir.mkdir(parents=True, exist_ok=True)
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = now_br().strftime("%Y%m%d_%H%M%S")
         dest = self.settings.backups_dir / f"cadastro_{timestamp}.xlsx"
         ExcelExportService(self.settings).gerar_arquivo(dest)
         meta = self._load_meta()
         meta["excel_pendente"] = False
-        meta["ultimo_excel_em"] = datetime.now().isoformat(timespec="seconds")
+        meta["ultimo_excel_em"] = now_br().isoformat(timespec="seconds")
         self._save_meta(meta)
         self._limpar_antigos(prefix="cadastro_")
         return dest
@@ -142,7 +143,7 @@ class BackupService:
         max_age = max_age_hours if max_age_hours is not None else self.EXCEL_THROTTLE_HOURS
         pendente = self.excel_esta_pendente()
         ultimo = self.ultimo_backup_excel_em()
-        agora = datetime.now()
+        agora = now_br()
 
         precisa = False
         if ultimo is None:
@@ -201,12 +202,12 @@ class BackupService:
         from app.services.protocolo_sei_service import get_protocolo_sei_service
 
         self.settings.backups_dir.mkdir(parents=True, exist_ok=True)
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = now_br().strftime("%Y%m%d_%H%M%S")
         dest = self.settings.backups_dir / f"protocolo_sei_{timestamp}.xlsx"
         get_protocolo_sei_service().exportar_excel(dest)
         meta = self._load_meta()
         meta["sei_pendente"] = False
-        meta["ultimo_sei_em"] = datetime.now().isoformat(timespec="seconds")
+        meta["ultimo_sei_em"] = now_br().isoformat(timespec="seconds")
         self._save_meta(meta)
         self._limpar_antigos(prefix="protocolo_sei_")
         return dest
@@ -323,7 +324,7 @@ class BackupService:
             self.settings.backups_dir.mkdir(parents=True, exist_ok=True)
             return self.settings.backups_dir
         self.settings.backups_dir.mkdir(parents=True, exist_ok=True)
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = now_br().strftime("%Y%m%d_%H%M%S")
         dest_dir = self.settings.backups_dir / f"dados_{timestamp}"
         dest_dir.mkdir(parents=True, exist_ok=True)
         try:
@@ -354,7 +355,7 @@ class BackupService:
 
     def _criar_backup_excel(self) -> Path:
         self.settings.backups_dir.mkdir(parents=True, exist_ok=True)
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = now_br().strftime("%Y%m%d_%H%M%S")
         dest = self.settings.backups_dir / f"backup_{timestamp}.xlsx"
         shutil.copy2(self.settings.excel_path, dest)
         logger.info(f"Backup Excel criado: {dest.name}")
@@ -362,7 +363,7 @@ class BackupService:
         return dest
 
     def _limpar_antigos(self, prefix: str) -> None:
-        limite = datetime.now() - timedelta(days=self.settings.backup_retention_days)
+        limite = now_br() - timedelta(days=self.settings.backup_retention_days)
         for f in self.settings.backups_dir.glob(f"{prefix}*"):
             try:
                 if prefix == "dados_":

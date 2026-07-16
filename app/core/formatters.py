@@ -6,6 +6,8 @@ import re
 
 from datetime import date, datetime
 
+from app.core.timeutil import to_br
+
 from typing import Any
 
 
@@ -113,8 +115,8 @@ def formatar_data(valor: Any) -> str:
         return ""
 
     if isinstance(valor, datetime):
-
-        return valor.strftime("%d/%m/%Y")
+        local = to_br(valor)
+        return local.strftime("%d/%m/%Y") if local else ""
 
     if isinstance(valor, date):
 

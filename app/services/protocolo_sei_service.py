@@ -15,6 +15,7 @@ from sqlalchemy import delete, select
 
 from app.core.config import Settings, get_settings
 from app.core.dates import date_to_iso, parse_date
+from app.core.timeutil import now_br, today_br
 from app.core.ttl_cache import TtlCache
 from app.db.models import ProtocoloSeiRow
 from app.db.session import session_scope
@@ -157,7 +158,7 @@ class ProtocoloSeiService:
         max_age = self.backup_service.EXCEL_THROTTLE_HOURS
         pendente = self.backup_service.sei_esta_pendente()
         ultimo = self.backup_service.ultimo_backup_sei_em()
-        agora = datetime.now()
+        agora = now_br()
         precisa = False
         if ultimo is None:
             precisa = True
@@ -265,7 +266,7 @@ class ProtocoloSeiService:
             return self._normalizar_registro(tipo, row.to_dict())
 
     def _next_id_enviado(self, data_ref: date | None) -> str:
-        d = data_ref or date.today()
+        d = data_ref or today_br()
         prefix = f"SEI-{d.strftime('%d%m%Y')}-"
         max_n = 0
         for item in self._load().get("enviados", []):
@@ -426,7 +427,7 @@ class ProtocoloSeiService:
             }
             reg = self._normalizar_registro(tipo, raw)
             if not reg["id"]:
-                d = parse_date(reg["data"]) or date.today()
+                d = parse_date(reg["data"]) or today_br()
                 if tipo == "enviados":
                     reg["id"] = f"SEI-{d.strftime('%d%m%Y')}-{len(itens) + 1:04d}"
                 else:

@@ -5,6 +5,8 @@ services:
     plan: free
     healthCheckPath: /health
     envVars:
+      - key: TZ
+        value: America/Sao_Paulo
       - key: ENABLE_NETWORK_DISCOVERY
         value: "false"
       - key: COOKIE_SECURE

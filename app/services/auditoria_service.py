@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Any
-
 from loguru import logger
 from sqlalchemy import delete, func, select
 
 from app.core.config import Settings, get_settings
 from app.core.constants import OperacaoAuditoria
+from app.core.timeutil import now_br
 from app.db.models import AuditoriaRow
 from app.db.session import session_scope
 
@@ -47,7 +45,7 @@ class AuditoriaService:
         detalhes: str = "",
     ) -> None:
         """Registra evento de auditoria."""
-        now = datetime.now()
+        now = now_br()
         with session_scope() as session:
             session.add(
                 AuditoriaRow(

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+
+from app.core.timeutil import today_br
 from typing import Any
 
 
@@ -50,7 +52,7 @@ def calcular_previsao(
     Previsão = data_base + anos + dias de intercorrências que impactam.
     dias_restantes negativo = já passou da data prevista.
     """
-    referencia = hoje or date.today()
+    referencia = hoje or today_br()
     original = add_years(data_base, max(0, int(anos)))
     prevista = original + timedelta(days=max(0, int(dias_impacto)))
     dias_restantes = (prevista - referencia).days

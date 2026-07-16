@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
+
+from app.core.timeutil import now_br, stamp_br
 from pathlib import Path
 from typing import Literal
 
@@ -149,7 +151,7 @@ class ProntuarioFuncionalService:
 
     def _next_id(self, tipo: TipoMovimento) -> str:
         prefix = "PF-RCV" if tipo == "recebidos" else "PF-ENV"
-        hoje = datetime.now().strftime("%Y%m%d")
+        hoje = now_br().strftime("%Y%m%d")
         base = f"{prefix}-{hoje}-"
         max_n = 0
         for lista in self._load().values():
@@ -254,7 +256,7 @@ class ProntuarioFuncionalService:
             raise ValueError("Tipo inválido")
         if not str(data.get("nome") or "").strip():
             raise ValueError("Nome do servidor é obrigatório")
-        now = datetime.now()
+        now = now_br()
         reg = self._normalizar({
             **{k: data.get(k) for k in CAMPOS},
             "id": self._next_id(tipo),
@@ -278,7 +280,7 @@ class ProntuarioFuncionalService:
             raise ValueError("Registro não encontrado")
         if not str(data.get("nome") or "").strip():
             raise ValueError("Nome do servidor é obrigatório")
-        now = datetime.now()
+        now = now_br()
         reg = self._normalizar({
             **anterior,
             **{k: data.get(k, anterior.get(k)) for k in CAMPOS},
@@ -304,7 +306,7 @@ class ProntuarioFuncionalService:
         anterior = self.get_by_id(tipo, id_reg)
         if anterior is None:
             raise ValueError("Registro não encontrado")
-        agora = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+        agora = stamp_br()
         reg = self._normalizar({
             **anterior,
             "status": STATUS_CONFIRMADO,

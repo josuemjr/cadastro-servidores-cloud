@@ -22,6 +22,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.timeutil import format_br
 from app.db.base import Base
 
 
@@ -413,7 +414,7 @@ class EstoqueMovimento(Base):
     def to_dict(self) -> dict[str, Any]:
         # Exibição amigável (padrão dos demais módulos: dd/mm/YYYY HH:MM:SS)
         if self.created_at:
-            criado = self.created_at.astimezone().strftime("%d/%m/%Y %H:%M:%S")
+            criado = format_br(self.created_at)
         else:
             criado = None
         return {

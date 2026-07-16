@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
+
+from app.core.timeutil import now_br, stamp_br
 from pathlib import Path
 from typing import Any, Literal
 
@@ -253,7 +255,7 @@ class VantagensFuncionaisService:
             + data.get("intercorrencias", [])
             + data.get("historico_calculo", [])
         )
-        hoje = datetime.now().strftime("%Y%m%d")
+        hoje = now_br().strftime("%Y%m%d")
         base = f"{prefix}-{hoje}-"
         max_n = 0
         for item in todos:
@@ -283,7 +285,7 @@ class VantagensFuncionaisService:
             return self._aplicar_calculo_ats(row.to_dict())
 
     def create_ats(self, payload: dict, *, usuario: str) -> dict:
-        now = datetime.now()
+        now = now_br()
         reg = {
             "id": self._next_id("VF-ATS"),
             "nome": str(payload.get("nome") or "").strip().upper(),
@@ -318,7 +320,7 @@ class VantagensFuncionaisService:
                 "data_ultimo_ats": date_to_iso(parse_date(payload.get("data_ultimo_ats"))) or "",
                 "numero_ats": normalizar_numero_ats(str(payload.get("numero_ats") or "")),
                 "observacoes": str(payload.get("observacoes") or "").strip(),
-                "atualizado_em": datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+                "atualizado_em": stamp_br(),
                 "atualizado_por": usuario,
             }
             reg.pop("matricula", None)
@@ -350,7 +352,7 @@ class VantagensFuncionaisService:
             return self._aplicar_calculo_lp(row.to_dict())
 
     def create_lp(self, payload: dict, *, usuario: str) -> dict:
-        now = datetime.now()
+        now = now_br()
         ini, fim, base = self._periodo_lp_campos(payload)
         reg = {
             "id": self._next_id("VF-LP"),
@@ -389,7 +391,7 @@ class VantagensFuncionaisService:
                 "data_ultima_lp": base,
                 "numero_lp": str(payload.get("numero_lp") or "").strip(),
                 "observacoes": str(payload.get("observacoes") or "").strip(),
-                "atualizado_em": datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+                "atualizado_em": stamp_br(),
                 "atualizado_por": usuario,
             }
             reg = self._aplicar_calculo_lp(reg)

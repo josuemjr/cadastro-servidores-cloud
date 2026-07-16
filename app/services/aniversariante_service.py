@@ -2,6 +2,8 @@
 
 from datetime import date
 
+from app.core.timeutil import today_br
+
 from app.services.idade_service import servidor_para_aniversariante
 from app.services.servidor_service import ServidorService, get_servidor_service
 
@@ -23,7 +25,7 @@ class AniversarianteService:
             mes: -1 todos, 0 mês atual, 1-12 mês específico.
             referencia: data base para cálculo (padrão: hoje).
         """
-        ref = referencia or date.today()
+        ref = referencia or today_br()
         servidores = self.servidores.list_for_aniversariantes()
         resultado: list[dict] = []
 
