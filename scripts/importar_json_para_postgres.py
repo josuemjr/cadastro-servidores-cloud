@@ -55,10 +55,12 @@ def _read_json(path: Path) -> object | None:
 
 
 def _servidor_kwargs(raw: dict) -> dict:
+    from app.core.formatters import normalizar_cpf_digitos
+
     cols = {c.name for c in ServidorRow.__table__.columns}
     out: dict = {}
     for col in cols:
-        if col not in raw and col != "ativo":
+        if col not in raw and col not in ("ativo", "cpf_digitos"):
             continue
         val = raw.get(col)
         if col in ("nascimento", "data"):
@@ -67,10 +69,14 @@ def _servidor_kwargs(raw: dict) -> dict:
             out[col] = bool(raw.get("ativo", True))
         elif col == "nome":
             out[col] = str(val or "").strip()
+        elif col == "cpf_digitos":
+            continue
         else:
             out[col] = val
     out.setdefault("nome", "")
     out.setdefault("ativo", True)
+    digits = normalizar_cpf_digitos(out.get("cpf") or raw.get("cpf"))
+    out["cpf_digitos"] = digits if digits and len(digits) == 11 else None
     return out
 
 
@@ -146,14 +152,14 @@ def importar(data_dir: Path | None = None) -> dict[str, int]:
         for d in disciplinas:
             nome = str(d).strip()
             if nome:
-                session.merge(PedagogicoDisciplina(nome=nome))
+                session.merge(PedagogicoDisciplina(nome=nome, ativo=True))
         n_turmas = 0
         for i, t in enumerate(turmas):
             if isinstance(t, str):
                 nome = t.strip()
                 if not nome:
                     continue
-                session.add(PedagogicoTurma(id=f"TUR-{i + 1:04d}", nome=nome, turno=""))
+                session.add(PedagogicoTurma(id=f"TUR-{i + 1:04d}", nome=nome, turno="", ativo=True))
                 n_turmas += 1
             elif isinstance(t, dict) and t.get("nome"):
                 session.add(
@@ -161,6 +167,7 @@ def importar(data_dir: Path | None = None) -> dict[str, int]:
                         id=str(t.get("id") or f"TUR-{i + 1:04d}"),
                         nome=str(t["nome"]).strip(),
                         turno=str(t.get("turno") or "").strip(),
+                        ativo=bool(t.get("ativo", True)),
                     )
                 )
                 n_turmas += 1
@@ -176,6 +183,7 @@ def importar(data_dir: Path | None = None) -> dict[str, int]:
                     disciplina=a.get("disciplina"),
                     id_servidor=a.get("id_servidor"),
                     professor=a.get("professor"),
+                    ativo=bool(a.get("ativo", True)),
                 )
             )
             n_atribs += 1
@@ -205,6 +213,7 @@ def importar(data_dir: Path | None = None) -> dict[str, int]:
                             observacoes=item.get("observacoes"),
                             status=str(item.get("status") or "Pendente"),
                             conclusao=parse_date(item.get("conclusao")),
+                            ativo=bool(item.get("ativo", True)),
                         )
                     )
                     n += 1
@@ -297,14 +306,14 @@ def importar(data_dir: Path | None = None) -> dict[str, int]:
                     payload = dict(c)
                     cid = str(payload.pop("id"))
                     cpf = str(payload.pop("cpf"))
-                    session.add(BancoHorasConta(id=cid, cpf=cpf, payload=payload))
+                    session.add(BancoHorasConta(id=cid, cpf=cpf, payload=payload, ativo=True))
                     n_c += 1
             for m in raw.get("movimentos") or []:
                 if isinstance(m, dict) and m.get("id") and m.get("cpf"):
                     payload = dict(m)
                     mid = str(payload.pop("id"))
                     cpf = str(payload.pop("cpf"))
-                    session.add(BancoHorasMovimento(id=mid, cpf=cpf, payload=payload))
+                    session.add(BancoHorasMovimento(id=mid, cpf=cpf, payload=payload, ativo=True))
                     n_m += 1
         counts["banco_horas_contas"] = n_c
         counts["banco_horas_movimentos"] = n_m
@@ -363,13 +372,17 @@ def importar(data_dir: Path | None = None) -> dict[str, int]:
 
 
 def main() -> None:
-    print("Importando JSON → PostgreSQL…")
-    print(f"DATABASE_URL configurada: {'sim' if get_settings().database_url else 'NÃO'}")
-    counts = importar()
+    data_dir = get_settings().data_dir
+    if len(sys.argv) > 1:
+        data_dir = Path(sys.argv[1])
+    print("Importando JSON -> PostgreSQL...")
+    print(f"Fonte: {data_dir}")
+    print(f"DATABASE_URL configurada: {'sim' if get_settings().database_url else 'NAO'}")
+    counts = importar(data_dir)
     print("Resumo:")
     for k, v in counts.items():
         print(f"  {k}: {v}")
-    print("Concluído.")
+    print("Concluido.")
 
 
 if __name__ == "__main__":
