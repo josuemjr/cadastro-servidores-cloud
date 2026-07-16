@@ -32,6 +32,7 @@ def set_session_cookie(
         samesite="lax",
         secure=cookie_secure(request, cfg),
         max_age=cfg.session_expire_minutes * 60,
+        path="/",
     )
 
 
@@ -42,10 +43,12 @@ def set_csrf_cookie(
     request: Request | None = None,
     settings: Settings | None = None,
 ) -> None:
+    cfg = settings or get_settings()
     response.set_cookie(
         "csrf_token",
         token,
         httponly=True,
         samesite="lax",
-        secure=cookie_secure(request, settings),
+        secure=cookie_secure(request, cfg),
+        path="/",
     )

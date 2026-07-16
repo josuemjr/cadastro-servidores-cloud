@@ -95,6 +95,9 @@ def render(
         csrf = _resolve_csrf_token(request)
         if csrf:
             raw["csrf_token"] = csrf
+    # Mantém o mesmo token do formulário no request.state (evita middleware gerar outro)
+    if raw.get("csrf_token"):
+        request.state.csrf_token = str(raw["csrf_token"])
     ctx = {"request": request, **raw}
     response = templates.TemplateResponse(request, name, ctx, status_code=status_code)
     token = raw.get("csrf_token")

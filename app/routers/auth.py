@@ -26,6 +26,7 @@ auditoria = AuditoriaService()
 async def login_page(request: Request, expired: int = 0):
     cfg = get_settings()
     csrf = generate_csrf_token()
+    request.state.csrf_token = csrf
     response = render(
         templates, request, "auth/login.html",
         {

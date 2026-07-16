@@ -21,6 +21,23 @@ _EXEMPT_PATHS = frozenset({
 })
 
 
+def _response_sets_csrf_cookie(response: Response) -> bool:
+    """True se a view já definiu o cookie csrf_token nesta resposta."""
+    for key, value in getattr(response, "raw_headers", ()) or ():
+        if key.lower() == b"set-cookie" and value.lower().startswith(b"csrf_token="):
+            return True
+    # Fallback para headers já materializados
+    try:
+        raw = response.headers.getlist("set-cookie")
+    except Exception:
+        single = response.headers.get("set-cookie")
+        raw = [single] if single else []
+    for item in raw:
+        if item and item.lower().startswith("csrf_token="):
+            return True
+    return False
+
+
 class CsrfMiddleware(BaseHTTPMiddleware):
     """Valida CSRF em POST/PUT/PATCH/DELETE e garante cookie em respostas HTML.
 
@@ -75,7 +92,6 @@ class CsrfMiddleware(BaseHTTPMiddleware):
             except Exception:
                 token = None
         elif "multipart/form-data" in content_type:
-            # Reparse via FormData helper usando request temporário
             tmp = Request(request.scope, receive)
             try:
                 form: FormData = await tmp.form()
@@ -84,7 +100,6 @@ class CsrfMiddleware(BaseHTTPMiddleware):
             except Exception:
                 token = None
 
-            # Reconstitui receive após consumir form no tmp
             async def receive_again():
                 return {"type": "http.request", "body": body, "more_body": False}
 
@@ -98,10 +113,13 @@ class CsrfMiddleware(BaseHTTPMiddleware):
     def _ensure_csrf_cookie(request: Request, response: Response) -> None:
         if request.method not in _SAFE_METHODS:
             return
-        existing = request.cookies.get("csrf_token")
-        token = existing or getattr(request.state, "csrf_token", None)
+        # Nunca sobrescrever um cookie já definido pela view (ex.: /auth/login)
+        if _response_sets_csrf_cookie(response):
+            return
+        token = getattr(request.state, "csrf_token", None) or request.cookies.get("csrf_token")
         if not token:
             token = generate_csrf_token()
+            request.state.csrf_token_new = True
         request.state.csrf_token = token
-        if not existing:
+        if not request.cookies.get("csrf_token") or getattr(request.state, "csrf_token_new", False):
             set_csrf_cookie(response, token, request=request, settings=get_settings())
