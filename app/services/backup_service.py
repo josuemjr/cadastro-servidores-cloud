@@ -18,6 +18,9 @@ from app.db.models import (
     BackupMeta,
     BancoHorasConta,
     BancoHorasMovimento,
+    ContagemHistoricoCalculo,
+    ContagemRegra,
+    ContagemTempo,
     ListaItem,
     PedagogicoAtribuicao,
     PedagogicoDisciplina,
@@ -48,6 +51,7 @@ class BackupService:
         "prontuario_funcional.json",
         "vantagens_funcionais.json",
         "vantagens_parametros.json",
+        "contagem_tempo.json",
         "banco_horas.json",
         "usuarios.json",
         "servidores_meta.json",
@@ -290,6 +294,14 @@ class BackupService:
                 "ats_anos": 5, "lp_anos": 5, "limiar_alerta_dias": 90,
             }
 
+            contagem = {
+                "fichas": [r.to_dict() for r in session.scalars(select(ContagemTempo)).all()],
+                "historico_calculo": [
+                    r.to_dict() for r in session.scalars(select(ContagemHistoricoCalculo)).all()
+                ],
+                "regras": [r.to_dict() for r in session.scalars(select(ContagemRegra)).all()],
+            }
+
             banco = {
                 "contas": [r.to_dict() for r in session.scalars(select(BancoHorasConta)).all()],
                 "movimentos": [r.to_dict() for r in session.scalars(select(BancoHorasMovimento)).all()],
@@ -312,6 +324,7 @@ class BackupService:
             "prontuario_funcional.json": prontuario,
             "vantagens_funcionais.json": vantagens,
             "vantagens_parametros.json": vantagens_params,
+            "contagem_tempo.json": contagem,
             "banco_horas.json": banco,
             "usuarios.json": usuarios,
             "servidores_meta.json": meta_serv,

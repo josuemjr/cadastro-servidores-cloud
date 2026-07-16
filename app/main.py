@@ -25,6 +25,7 @@ from app.routers import (
     banco_horas,
     cadastro,
     configuracoes,
+    contagem_tempo,
     dashboard,
     estoque,
     gerencial,
@@ -135,6 +136,7 @@ app.include_router(livro_ponto.router)
 app.include_router(gerencial.router)
 app.include_router(prontuario_funcional.router)
 app.include_router(vantagens_funcionais.router)
+app.include_router(contagem_tempo.router)
 app.include_router(banco_horas.router)
 app.include_router(estoque.router)
 app.include_router(protocolo_sei.router)

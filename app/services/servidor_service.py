@@ -85,6 +85,9 @@ _COLS_BUSCA = (
     ServidorRow.perfil,
     ServidorRow.cargo_funcao,
     ServidorRow.cat,
+    ServidorRow.quadro,
+    ServidorRow.nascimento,
+    ServidorRow.escola_sede,
     ServidorRow.ativo,
 )
 _COLS_DASHBOARD = (
@@ -155,6 +158,12 @@ class ServidorService:
 
     def invalidar_cache(self) -> None:
         self._cache.clear()
+        try:
+            from app.services.lista_service import get_lista_service
+
+            get_lista_service().invalidar_cache_formulario()
+        except Exception:
+            pass
         try:
             from app.services.validacao_service import ValidacaoService
 
@@ -608,7 +617,10 @@ class ServidorService:
         with session_scope() as session:
             rows = list(session.scalars(stmt).all())
             session.expunge_all()
-        fields = ("id_servidor", "nome", "cpf", "rg", "dig", "perfil", "cargo_funcao", "cat", "ativo")
+        fields = (
+            "id_servidor", "nome", "cpf", "rg", "dig", "perfil",
+            "cargo_funcao", "cat", "quadro", "nascimento", "escola_sede", "ativo",
+        )
         return [
             self._servidor_from_loaded_row(row, DATA_START_ROW + i, fields)
             for i, row in enumerate(rows)
@@ -669,6 +681,12 @@ class ServidorService:
         from app.services.lista_service import get_lista_service
 
         return get_lista_service().montar_listas_formulario(servidor_service=self)
+
+    def get_listas_cargo(self) -> dict[str, list[str]]:
+        """Listas leves (só cargo) para módulos que não precisam do Pedagógico."""
+        from app.services.lista_service import get_lista_service
+
+        return get_lista_service().montar_listas_cargo()
 
     def get_next_id(self) -> str:
         max_num = 0

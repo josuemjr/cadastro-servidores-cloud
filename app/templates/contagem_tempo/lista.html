@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, flash_messages, empty_state %}
+{% block title %}Contagem de Tempo - {{ app_name }}{% endblock %}
+
+{% block extra_css %}
+<link href="/static/css/contagem_tempo.css?v=20260716v3" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+{% set counts = contagens if contagens is defined else {'fichas': 0} %}
+{% set rv = regra_vigente if regra_vigente is defined else {} %}
+
+<div class="ct-page ct-lista-page">
+{% call page_header('bi-hourglass-split', 'Contagem de Tempo', 'Fichas de períodos e tempo líquido') %}
+    {% if pode_editar %}
+    <a href="/contagem-tempo/nova" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Nova ficha</a>
+    {% endif %}
+    {% if pode_configurar %}
+    <a href="/contagem-tempo/regras" class="btn btn-outline-secondary btn-sm"><i class="bi bi-sliders"></i> Regras</a>
+    {% endif %}
+{% endcall %}
+
+{{ flash_messages(msg=msg, erro=erro) }}
+
+<div class="ct-indicadores mb-3">
+    <span class="ct-ind"><i class="bi bi-folder2"></i> {{ counts.get('fichas', fichas|length) }} fichas</span>
+    <span class="ct-ind"><i class="bi bi-bookmark-check"></i> Regra: {{ rv.get('versao_regra') or 'v1_excel_2024' }}{% if not rv.get('regra_id') %} (legado){% endif %}</span>
+</div>
+
+{% call modulo_card('mb-3') %}
+<form class="filter-toolbar search-toolbar-form ct-search-form mb-3" method="get" action="/contagem-tempo/">
+    <span class="filter-toolbar-label"><i class="bi bi-search"></i> Buscar</span>
+    <input name="q" class="form-control search-toolbar-input" placeholder="Nome ou CPF..." value="{{ q }}">
+    <button type="submit" class="btn btn-primary btn-sm">Buscar</button>
+</form>
+
+{% if pode_editar %}
+<form method="post" action="/contagem-tempo/importar" enctype="multipart/form-data" class="ct-import-form mb-3">
+    <div class="ct-import-file">
+        <label class="form-label">Importar planilha ContagemTempo (.xlsx)</label>
+        <input type="file" name="arquivo" class="form-control" accept=".xlsx,.xlsm" required>
+        <div class="form-text">Lê e salva no banco; o arquivo é descartado após a importação.</div>
+    </div>
+    <div class="ct-import-server">
+        <label class="form-label">ID servidor (opcional)</label>
+        <input name="id_servidor" class="form-control" placeholder="SERV-0001">
+    </div>
+    <div class="ct-import-action">
+        <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-upload"></i> Importar</button>
+    </div>
+</form>
+{% endif %}
+
+<h5 class="card-section-title">Fichas <span class="badge bg-primary">{{ fichas|length }}</span></h5>
+{% if not fichas %}
+{{ empty_state('Nenhuma contagem cadastrada.', icon='bi-hourglass', hint='Crie uma ficha ou importe a planilha Excel.') }}
+{% else %}
+<div class="table-responsive">
+<table class="table table-hover datatable mb-0">
+    <thead>
+        <tr>
+            <th>Nome</th><th>CPF</th><th>Cargo</th><th>CAT</th>
+            <th>Cargo+Função (dias)</th><th>Regra</th><th>Atualizado</th><th></th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for x in fichas %}
+        {% set t = (x.resultado.totais if x.resultado is defined and x.resultado else {}) %}
+        {% set r = (x.resultado.versao_regra if x.resultado is defined and x.resultado else none) %}
+        <tr>
+            <td>{{ x.nome }}</td>
+            <td>{{ x.cpf or '—' }}</td>
+            <td>{{ x.cargo_funcao or '—' }}</td>
+            <td>{{ x.cat or '—' }}</td>
+            <td>{{ t.get('cargo_funcao', '—') }}</td>
+            <td><span class="badge text-bg-light">{{ r or 'v1_excel_2024' }}</span></td>
+            <td>{{ x.atualizado_em or x.criado_em or '—' }}</td>
+            <td class="td-acoes">
+                <a class="btn-table btn-table-buscar" href="/contagem-tempo/ficha/{{ x.id }}" title="Abrir"><i class="bi bi-folder2-open"></i></a>
+                {% if pode_excluir %}
+                <form method="post" action="/contagem-tempo/excluir" class="d-inline" onsubmit="return confirm('Excluir esta ficha?');">
+                    <input type="hidden" name="id_reg" value="{{ x.id }}">
+                    <button type="submit" class="btn-table btn-table-excluir" title="Excluir"><i class="bi bi-trash"></i></button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endif %}
+{% endcall %}
+</div>
+{% endblock %}

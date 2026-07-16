@@ -59,12 +59,20 @@ def _reset_singletons() -> None:
     import app.services.prontuario_funcional_service as pf
     import app.services.servidor_service as srv
     import app.services.vantagens_funcionais_service as vf
+    import app.services.contagem_regras_service as cr
+    import app.services.contagem_tempo_service as ct
 
     srv._servidor_service = None
     lista._lista_service = None
+    lista._LISTA_CACHE.clear()
+    lista._LISTA_FORM_CACHE.clear()
     sei._svc = None
     pf._svc = None
+    pf._PF_CACHE.clear()
     vf._svc = None
+    vf._VF_CACHE.clear()
+    ct._svc = None
+    cr._svc = None
     bh._svc = None
     est._svc = None
     for svc in (
@@ -143,6 +151,7 @@ def tmp_dirs(tmp_path, monkeypatch):
         "app.services.protocolo_sei_service.get_settings",
         "app.services.prontuario_funcional_service.get_settings",
         "app.services.vantagens_funcionais_service.get_settings",
+        "app.services.contagem_tempo_service.get_settings",
         "app.services.banco_horas_service.get_settings",
         "app.services.auditoria_service.get_settings",
         "app.services.excel_service.get_settings",

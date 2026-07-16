@@ -82,13 +82,27 @@ class VantagensFuncionaisService:
     def invalidar_cache(self) -> None:
         _VF_CACHE.clear()
 
-    def _load_data(self, *, use_cache: bool = True) -> dict:
+    def get_parametros(self) -> dict:
+        self.ensure_seed()
+        cached = _VF_CACHE.get("params")
+        if cached is not None:
+            return dict(cached)
+        with session_scope() as session:
+            row = session.get(VantagensParametros, 1)
+            if row is None:
+                params = _default_parametros()
+            else:
+                params = row.to_dict()
+        return dict(_VF_CACHE.set("params", params))
+
+    def _load_core(self, *, use_cache: bool = True) -> dict:
+        """ATS/LP/intercorrências — sem histórico (histórico é sob demanda)."""
         self.ensure_seed()
         if use_cache:
-            cached = _VF_CACHE.get("all")
+            cached = _VF_CACHE.get("core")
             if cached is not None:
                 return cached
-        data = _default_data()
+        data = {"ats": [], "lp": [], "intercorrencias": []}
         with session_scope() as session:
             data["ats"] = [r.to_dict() for r in session.scalars(select(VantagensAts)).all()]
             data["lp"] = [r.to_dict() for r in session.scalars(select(VantagensLp)).all()]
@@ -96,15 +110,49 @@ class VantagensFuncionaisService:
                 {"id": r.id, **(r.payload or {})}
                 for r in session.scalars(select(VantagensIntercorrencia)).all()
             ]
+        if use_cache:
+            _VF_CACHE.set("core", data)
+        return data
+
+    def _load_data(self, *, use_cache: bool = True) -> dict:
+        """Carga completa (inclui histórico) — usada em escrita/recalc."""
+        core = self._load_core(use_cache=use_cache)
+        data = {
+            "ats": list(core["ats"]),
+            "lp": list(core["lp"]),
+            "intercorrencias": list(core["intercorrencias"]),
+            "historico_calculo": [],
+        }
+        with session_scope() as session:
             data["historico_calculo"] = [
                 dict(r.payload or {})
                 for r in session.scalars(
                     select(VantagensHistoricoCalculo).order_by(VantagensHistoricoCalculo.id.desc())
                 ).all()
             ]
-        if use_cache:
-            _VF_CACHE.set("all", data)
         return data
+
+    def _ats_calculados(self) -> list[dict]:
+        cached = _VF_CACHE.get("ats_calc")
+        if cached is not None:
+            return cached
+        params = self.get_parametros()
+        itens = [
+            self._aplicar_calculo_ats(dict(x), params=params)
+            for x in self._load_core()["ats"]
+        ]
+        return _VF_CACHE.set("ats_calc", itens)
+
+    def _lp_calculados(self) -> list[dict]:
+        cached = _VF_CACHE.get("lp_calc")
+        if cached is not None:
+            return cached
+        params = self.get_parametros()
+        itens = [
+            self._aplicar_calculo_lp(dict(x), params=params)
+            for x in self._load_core()["lp"]
+        ]
+        return _VF_CACHE.set("lp_calc", itens)
 
     def _save_data(self, data: dict) -> None:
         with session_scope() as session:
@@ -131,14 +179,6 @@ class VantagensFuncionaisService:
                 session.add(VantagensHistoricoCalculo(payload=dict(item)))
         self.invalidar_cache()
 
-    def get_parametros(self) -> dict:
-        self.ensure_seed()
-        with session_scope() as session:
-            row = session.get(VantagensParametros, 1)
-            if row is None:
-                return _default_parametros()
-            return row.to_dict()
-
     def _save_params(self, params: dict) -> None:
         with session_scope() as session:
             row = session.get(VantagensParametros, 1)
@@ -148,6 +188,7 @@ class VantagensFuncionaisService:
             row.ats_anos = int(params["ats_anos"])
             row.lp_anos = int(params["lp_anos"])
             row.limiar_alerta_dias = int(params["limiar_alerta_dias"])
+        self.invalidar_cache()
 
     def salvar_parametros(self, ats_anos: int, lp_anos: int, limiar_alerta_dias: int = 90) -> dict:
         params = self.get_parametros()
@@ -170,7 +211,7 @@ class VantagensFuncionaisService:
             logger.warning(f"Backup Vantagens Funcionais: {exc}")
 
     def _next_id(self, prefix: str) -> str:
-        return self._next_id_from(self._load_data(), prefix)
+        return self._next_id_from(self._load_core(), prefix)
 
     @staticmethod
     def _periodo_lp_campos(payload: dict) -> tuple[str, str, str]:
@@ -199,8 +240,8 @@ class VantagensFuncionaisService:
             out["periodo_lp"] = formatar_data(fim or ini) or (fim or ini or "—")
         return out
 
-    def _aplicar_calculo_ats(self, reg: dict) -> dict:
-        params = self.get_parametros()
+    def _aplicar_calculo_ats(self, reg: dict, *, params: dict | None = None) -> dict:
+        params = params if params is not None else self.get_parametros()
         base = parse_date(reg.get("data_ultimo_ats"))
         if not base:
             reg.update({
@@ -225,8 +266,8 @@ class VantagensFuncionaisService:
         reg.update(calc)
         return reg
 
-    def _aplicar_calculo_lp(self, reg: dict) -> dict:
-        params = self.get_parametros()
+    def _aplicar_calculo_lp(self, reg: dict, *, params: dict | None = None) -> dict:
+        params = params if params is not None else self.get_parametros()
         reg = self._enriquecer_periodo_lp(reg)
         base = parse_date(reg.get("data_ultima_lp"))
         if not base:
@@ -253,7 +294,6 @@ class VantagensFuncionaisService:
             data.get("ats", [])
             + data.get("lp", [])
             + data.get("intercorrencias", [])
-            + data.get("historico_calculo", [])
         )
         hoje = now_br().strftime("%Y%m%d")
         base = f"{prefix}-{hoje}-"
@@ -269,13 +309,13 @@ class VantagensFuncionaisService:
 
     def recalcular_todos(self) -> None:
         data = self._load_data()
-        data["ats"] = [self._aplicar_calculo_ats(dict(x)) for x in data["ats"]]
-        data["lp"] = [self._aplicar_calculo_lp(dict(x)) for x in data["lp"]]
+        params = self.get_parametros()
+        data["ats"] = [self._aplicar_calculo_ats(dict(x), params=params) for x in data["ats"]]
+        data["lp"] = [self._aplicar_calculo_lp(dict(x), params=params) for x in data["lp"]]
         self._save_data(data)
 
     def listar_ats(self, *, q: str = "") -> list[dict]:
-        itens = [self._aplicar_calculo_ats(dict(x)) for x in self._load_data()["ats"]]
-        return self._filtrar(itens, q)
+        return self._filtrar([dict(x) for x in self._ats_calculados()], q)
 
     def get_ats(self, id_reg: str) -> dict | None:
         with session_scope() as session:
@@ -341,8 +381,7 @@ class VantagensFuncionaisService:
         return True
 
     def listar_lp(self, *, q: str = "") -> list[dict]:
-        itens = [self._aplicar_calculo_lp(dict(x)) for x in self._load_data()["lp"]]
-        return self._filtrar(itens, q)
+        return self._filtrar([dict(x) for x in self._lp_calculados()], q)
 
     def get_lp(self, id_reg: str) -> dict | None:
         with session_scope() as session:
@@ -409,7 +448,16 @@ class VantagensFuncionaisService:
         return True
 
     def listar_historico(self, *, q: str = "", limite: int = 200) -> list[dict]:
-        return self._filtrar(list(self._load_data()["historico_calculo"])[:limite], q)
+        """Carrega só o histórico necessário (LIMIT no banco)."""
+        limite = max(1, min(int(limite or 200), 2000))
+        with session_scope() as session:
+            rows = session.scalars(
+                select(VantagensHistoricoCalculo)
+                .order_by(VantagensHistoricoCalculo.id.desc())
+                .limit(limite)
+            ).all()
+            itens = [dict(r.payload or {}) for r in rows]
+        return self._filtrar(itens, q)
 
     def painel(self) -> dict[str, Any]:
         limiar = int(self.get_parametros().get("limiar_alerta_dias", 90))
@@ -473,7 +521,7 @@ class VantagensFuncionaisService:
         }
 
     def contar(self) -> dict[str, int]:
-        data = self._load_data()
+        data = self._load_core()
         return {"ats": len(data["ats"]), "lp": len(data["lp"])}
 
     @staticmethod

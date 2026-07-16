@@ -30,20 +30,22 @@ auditoria = AuditoriaService()
 pdf_service = PDFService()
 
 
-def _listas() -> dict:
+def _listas_cargo_se_formulario(*, precisa_formulario: bool) -> dict:
+    if not precisa_formulario:
+        return {"cargo": []}
     try:
-        return servidores.get_listas()
+        return servidores.get_listas_cargo()
     except Exception:
         return {"cargo": []}
 
 
-def _ctx(request, user, **kw):
+def _ctx(request, user, *, precisa_formulario: bool = False, **kw):
     return build_template_context(
         request, user,
         contagens=vf.contar(),
         parametros=vf.get_parametros(),
         opcoes_numero_ats=vf.opcoes_numero_ats(),
-        listas=_listas(),
+        listas=_listas_cargo_se_formulario(precisa_formulario=precisa_formulario),
         **kw,
     )
 
@@ -71,6 +73,8 @@ async def pagina(
     if aba == "parametros" and not has_permission(user, "configuracoes"):
         return _redir("painel", erro="Somente administrador altera parâmetros.")
 
+    pode_editar = has_permission(user, "alterar") or has_permission(user, "incluir")
+    precisa_form = pode_editar and aba in ("ats", "lp")
     ctx_extra: dict = {
         "aba": aba,
         "q": q,
@@ -82,7 +86,12 @@ async def pagina(
         "itens_lp": vf.listar_lp(q=q) if aba == "lp" else [],
         "historicos": vf.listar_historico(q=q, limite=50) if aba == "painel" else [],
     }
-    return render(templates, request, "vantagens_funcionais/index.html", _ctx(request, user, **ctx_extra))
+    return render(
+        templates,
+        request,
+        "vantagens_funcionais/index.html",
+        _ctx(request, user, precisa_formulario=precisa_form, **ctx_extra),
+    )
 
 
 @router.get("/alterar/ats/{id_reg}", response_class=HTMLResponse)
@@ -92,6 +101,7 @@ async def alterar_ats_form(request: Request, id_reg: str, user=Depends(require_p
         return _redir("ats", erro="Registro ATS não encontrado")
     return render(templates, request, "vantagens_funcionais/index.html", _ctx(
         request, user,
+        precisa_formulario=True,
         aba="ats", q="", msg=None, erro=None,
         editando=item, edit_tipo="ats",
         painel=None,
@@ -107,6 +117,7 @@ async def alterar_lp_form(request: Request, id_reg: str, user=Depends(require_pe
         return _redir("lp", erro="Registro LP não encontrado")
     return render(templates, request, "vantagens_funcionais/index.html", _ctx(
         request, user,
+        precisa_formulario=True,
         aba="lp", q="", msg=None, erro=None,
         editando=item, edit_tipo="lp",
         painel=None,

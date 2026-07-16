@@ -1,0 +1,102 @@
+{# Modal grande para incluir/editar um período #}
+<div class="modal fade" id="ctPeriodoModal" tabindex="-1" aria-labelledby="ctPeriodoModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="ctPeriodoModalLabel">Período de serviço</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="ct-modal-idx" value="-1">
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-3">
+            <label class="form-label" for="ct-m-origem">Tipo *</label>
+            <select id="ct-m-origem" class="form-select">
+              <option value="comum">Comum</option>
+              <option value="eventual">Prof. Eventual</option>
+            </select>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label" for="ct-m-cargo">Cargo / Função</label>
+            <select id="ct-m-cargo" class="form-select"></select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="ct-m-unidade">Unidade escolar</label>
+            <input id="ct-m-unidade" class="form-control" autocomplete="off">
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label" for="ct-m-cat">CAT</label>
+            <select id="ct-m-cat" class="form-select"></select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label" for="ct-m-quadro">Quadro</label>
+            <select id="ct-m-quadro" class="form-select"></select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label" for="ct-m-campo">Campo</label>
+            <select id="ct-m-campo" class="form-select"></select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="ct-m-inicio">Início</label>
+            <input type="date" id="ct-m-inicio" class="form-control">
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label" for="ct-m-fim">Fim</label>
+            <input type="date" id="ct-m-fim" class="form-control">
+          </div>
+          <div class="col-6 col-md-2" id="ct-m-dias-wrap" hidden>
+            <label class="form-label" for="ct-m-dias">Dias (eventual)</label>
+            <input type="number" min="0" id="ct-m-dias" class="form-control">
+          </div>
+        </div>
+
+        <div id="ct-m-deducoes">
+          <h6 class="mb-2">Ausências / afastamentos (dias)</h6>
+          <div class="ct-deducoes-grid" id="ct-m-ded-grid"></div>
+          <div class="ct-ded-legend mb-3">FM Falta Médica · J Justificada · LF Licença Família · LS Licença Saúde · I Injustificada · LSV Licença sem Vencimentos · IE Interrupção · CONC Concomitante</div>
+
+          <div class="ct-outros-lista">
+            <div class="ct-outros-titulo">Outras situações</div>
+            <div class="row g-2">
+              <div class="col-md-6">
+                <div class="ct-outro-card">
+                  <div class="ct-outro-head">OUTRO 1</div>
+                  <div class="ct-outro-fields">
+                    <div>
+                      <label class="form-label" for="ct-m-outro1-desc">Descrição</label>
+                      <input type="text" id="ct-m-outro1-desc" class="form-control form-control-sm" maxlength="120" placeholder="Informe a situação">
+                    </div>
+                    <div>
+                      <label class="form-label" for="ct-m-outro1-dias">Dias</label>
+                      <input type="number" min="0" id="ct-m-outro1-dias" class="form-control form-control-sm">
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="ct-outro-card">
+                  <div class="ct-outro-head">OUTRO 2</div>
+                  <div class="ct-outro-fields">
+                    <div>
+                      <label class="form-label" for="ct-m-outro2-desc">Descrição</label>
+                      <input type="text" id="ct-m-outro2-desc" class="form-control form-control-sm" maxlength="120" placeholder="Informe a situação">
+                    </div>
+                    <div>
+                      <label class="form-label" for="ct-m-outro2-dias">Dias</label>
+                      <input type="number" min="0" id="ct-m-outro2-dias" class="form-control form-control-sm">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="ct-m-salvar"><i class="bi bi-check-lg"></i> Aplicar período</button>
+      </div>
+    </div>
+  </div>
+</div>

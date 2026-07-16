@@ -25,6 +25,9 @@ from app.db.models import (
     AuditoriaRow,
     BancoHorasConta,
     BancoHorasMovimento,
+    ContagemHistoricoCalculo,
+    ContagemRegra,
+    ContagemTempo,
     ListaItem,
     PedagogicoAtribuicao,
     PedagogicoDisciplina,
@@ -300,6 +303,61 @@ def importar(data_dir: Path | None = None) -> dict[str, int]:
                 )
             )
         counts["vantagens_parametros"] = 1
+
+        # ── Contagem de Tempo ───────────────────────────────────────────
+        session.execute(delete(ContagemHistoricoCalculo))
+        session.execute(delete(ContagemTempo))
+        session.execute(delete(ContagemRegra))
+        raw = _read_json(data_dir / "contagem_tempo.json") or {}
+        n_f = n_h = n_r = 0
+        if isinstance(raw, dict):
+            for item in raw.get("fichas") or []:
+                if isinstance(item, dict) and item.get("id"):
+                    payload = dict(item)
+                    rid = str(payload.pop("id"))
+                    id_servidor = payload.pop("id_servidor", None)
+                    cpf = str(payload.pop("cpf", "") or "")
+                    ativo = bool(payload.pop("ativo", True))
+                    session.add(
+                        ContagemTempo(
+                            id=rid,
+                            id_servidor=id_servidor,
+                            cpf=cpf,
+                            payload=payload,
+                            ativo=ativo,
+                        )
+                    )
+                    n_f += 1
+            for item in raw.get("historico_calculo") or []:
+                if isinstance(item, dict) and item.get("ficha_id"):
+                    payload = dict(item)
+                    payload.pop("id", None)
+                    ficha_id = str(payload.pop("ficha_id"))
+                    session.add(
+                        ContagemHistoricoCalculo(ficha_id=ficha_id, payload=payload)
+                    )
+                    n_h += 1
+            for item in raw.get("regras") or []:
+                if isinstance(item, dict) and item.get("id") and item.get("versao"):
+                    session.add(
+                        ContagemRegra(
+                            id=str(item["id"]),
+                            versao=str(item["versao"]),
+                            status=str(item.get("status") or "rascunho"),
+                            configuracao=dict(item.get("configuracao") or {}),
+                            criado_por=item.get("criado_por"),
+                            atualizado_por=item.get("atualizado_por"),
+                            ativado_por=item.get("ativado_por"),
+                            criado_em=item.get("criado_em"),
+                            atualizado_em=item.get("atualizado_em"),
+                            ativado_em=item.get("ativado_em"),
+                            observacoes=item.get("observacoes") or "",
+                        )
+                    )
+                    n_r += 1
+        counts["contagem_tempo"] = n_f
+        counts["contagem_historico"] = n_h
+        counts["contagem_regras"] = n_r
 
         # ── Banco de horas ──────────────────────────────────────────────
         session.execute(delete(BancoHorasMovimento))

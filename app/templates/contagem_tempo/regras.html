@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, flash_messages %}
+{% block title %}Regras Contagem - {{ app_name }}{% endblock %}
+
+{% block extra_css %}
+<link href="/static/css/contagem_tempo.css?v=20260716v3" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+{% set cfg = (regra.configuracao if regra else {}) or {} %}
+{% set situacoes = cfg.get('situacoes') or [] %}
+{% set editavel = regra and regra.status == 'rascunho' %}
+
+<div class="ct-page ct-regras-page">
+{% call page_header('bi-sliders', 'Regras da Contagem', 'Matriz versionada de situações × finalidades') %}
+    <a href="/contagem-tempo/" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Fichas</a>
+{% endcall %}
+
+{{ flash_messages(msg=msg, erro=erro) }}
+
+{% call modulo_card('mb-3 ct-regras-resumo') %}
+<div class="ct-regras-resumo-grid">
+    <div class="ct-regra-vigente">
+        <h5 class="card-section-title mb-1">Regra vigente nos novos cálculos</h5>
+        {% if regra_ativa %}
+        <p class="mb-0">
+            <span class="badge text-bg-success">ativa</span>
+            <strong>{{ regra_ativa.versao }}</strong>
+            · ativada em {{ regra_ativa.ativado_em or '—' }}
+            por {{ regra_ativa.ativado_por or '—' }}
+        </p>
+        {% else %}
+        <p class="mb-0 text-muted">
+            Nenhuma regra v2 ativa — o sistema usa <strong>v1_excel_2024</strong> (planilha).
+            Ative um rascunho para passar a usar a matriz JSONB.
+        </p>
+        {% endif %}
+    </div>
+    <div class="ct-regra-criar">
+        <form method="post" action="/contagem-tempo/regras/criar" class="row g-2 align-items-end">
+            <div class="col-lg-4 col-sm-6">
+                <label class="form-label">Nova versão (rascunho)</label>
+                <input name="versao" class="form-control" required placeholder="v2_homolog_2026">
+            </div>
+            <div class="col-lg-4 col-sm-6">
+                <label class="form-label">Clonar de</label>
+                <select name="base_id" class="form-select">
+                    <option value="">Clone da planilha v1</option>
+                    {% for r in regras_lista %}
+                    <option value="{{ r.id }}">{{ r.versao }} ({{ r.status }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-lg-4 col-12">
+                <button type="submit" class="btn btn-outline-primary w-100"><i class="bi bi-plus-lg"></i> Criar rascunho</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endcall %}
+
+<div class="ct-rules-layout">
+    <div class="ct-rules-versions">
+        {% call modulo_card('mb-3') %}
+        <h5 class="card-section-title">Versões</h5>
+        <div class="list-group ct-version-list">
+        {% for r in regras_lista %}
+            <a href="/contagem-tempo/regras?regra_id={{ r.id }}"
+               class="list-group-item list-group-item-action {% if regra and regra.id == r.id %}active{% endif %}">
+                <div class="d-flex justify-content-between">
+                    <strong>{{ r.versao }}</strong>
+                    <span class="badge {% if r.status == 'ativa' %}text-bg-success{% elif r.status == 'rascunho' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ r.status }}</span>
+                </div>
+                <small class="opacity-75">{{ r.atualizado_em or r.criado_em or '' }}</small>
+            </a>
+        {% else %}
+            <p class="text-muted small mb-0">Nenhuma versão cadastrada.</p>
+        {% endfor %}
+        </div>
+        {% endcall %}
+    </div>
+
+    <div class="ct-rules-editor">
+    {% if regra %}
+    <form method="post" action="/contagem-tempo/regras/salvar/{{ regra.id }}">
+    {% call modulo_card('mb-3') %}
+    <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+        <div>
+            <h5 class="card-section-title mb-1">{{ regra.versao }}</h5>
+            <span class="badge {% if regra.status == 'ativa' %}text-bg-success{% elif regra.status == 'rascunho' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ regra.status }}</span>
+            {% if not editavel %}<span class="small text-muted ms-2">Somente leitura</span>{% endif %}
+        </div>
+        {% if editavel %}
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-save"></i> Salvar rascunho</button>
+        {% endif %}
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-3">
+            <label class="form-label">Versão</label>
+            <input name="versao" class="form-control" value="{{ regra.versao }}" {% if not editavel %}readonly{% endif %} required>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Vigência início</label>
+            <input type="date" name="vigencia_inicio" class="form-control" value="{{ cfg.get('vigencia_inicio') or '' }}" {% if not editavel %}readonly{% endif %}>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Vigência fim</label>
+            <input type="date" name="vigencia_fim" class="form-control" value="{{ cfg.get('vigencia_fim') or '' }}" {% if not editavel %}readonly{% endif %}>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">CATs elegíveis (ATS/Apos.)</label>
+            <input name="cats_elegiveis" class="form-control" value="{{ (cfg.get('cats_elegiveis_ats_apos') or ['A','F','P']) | join(',') }}" {% if not editavel %}readonly{% endif %}>
+        </div>
+        <div class="col-12">
+            <label class="form-label">Fundamentação</label>
+            <textarea name="fundamentacao" class="form-control" rows="2" {% if not editavel %}readonly{% endif %}>{{ cfg.get('fundamentacao') or '' }}</textarea>
+        </div>
+        <div class="col-12">
+            <label class="form-label">Observações de homologação</label>
+            <textarea name="observacoes" class="form-control" rows="2" {% if not editavel %}readonly{% endif %}>{{ regra.observacoes or cfg.get('observacoes_homologacao') or '' }}</textarea>
+        </div>
+    </div>
+
+    <h6 class="mb-2">Matriz de situações × finalidades</h6>
+    <p class="small text-muted">Marque se a situação desconta do líquido e se os dias contam (reinclusão) em ATS / aposentadoria.</p>
+    <div class="ct-regras-matrix" role="group" aria-label="Matriz de situações e finalidades">
+        {% for s in situacoes %}
+            {% set e = s.get('efeitos') or {} %}
+            {% set cod = s.get('codigo') %}
+            <div class="ct-regra-row">
+                <div class="ct-regra-identificacao">
+                    <code>{{ cod }}</code>
+                    <input name="nome_{{ cod }}" class="form-control form-control-sm" value="{{ s.get('nome') or cod }}" {% if not editavel %}readonly{% endif %}>
+                </div>
+                <div class="ct-regra-efeitos">
+                    <label class="ct-efeito-check">
+                        <input type="checkbox" name="liq_{{ cod }}" class="form-check-input" {% if e.get('desconta_liquido', True) %}checked{% endif %} {% if not editavel %}disabled{% endif %}>
+                        <span>Desconta líquido</span>
+                    </label>
+                    <label class="ct-efeito-check">
+                        <input type="checkbox" name="ats_{{ cod }}" class="form-check-input" {% if e.get('conta_ats') %}checked{% endif %} {% if not editavel %}disabled{% endif %}>
+                        <span>Conta ATS</span>
+                    </label>
+                    <label class="ct-efeito-check">
+                        <input type="checkbox" name="apos_{{ cod }}" class="form-check-input" {% if e.get('conta_aposentadoria') %}checked{% endif %} {% if not editavel %}disabled{% endif %}>
+                        <span>Conta aposentadoria</span>
+                    </label>
+                    <label class="ct-efeito-check">
+                        <input type="checkbox" name="esp_{{ cod }}" class="form-check-input" {% if e.get('conta_aposentadoria_especial') %}checked{% endif %} {% if not editavel %}disabled{% endif %}>
+                        <span>Conta especial</span>
+                    </label>
+                </div>
+                <div class="ct-regra-fundamento">
+                    <label class="form-label" for="fund_{{ cod }}">Fundamento</label>
+                    <input name="fund_{{ cod }}" class="form-control form-control-sm" value="{{ e.get('fundamento') or '' }}" {% if not editavel %}readonly{% endif %}>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+    {% endcall %}
+    </form>
+
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        {% if editavel %}
+        <form method="post" action="/contagem-tempo/regras/ativar/{{ regra.id }}"
+              onsubmit="return confirm('Ativar {{ regra.versao }}?\n\nA versão ativa atual será arquivada.\nFichas antigas NÃO serão recalculadas automaticamente.');">
+            <button type="submit" class="btn btn-success"><i class="bi bi-check2-circle"></i> Ativar esta versão</button>
+        </form>
+        <form method="post" action="/contagem-tempo/regras/arquivar/{{ regra.id }}"
+              onsubmit="return confirm('Arquivar rascunho {{ regra.versao }}?');">
+            <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-archive"></i> Arquivar</button>
+        </form>
+        {% elif regra.status == 'ativa' %}
+        <p class="small text-muted mb-0">Para alterar, clone esta versão como novo rascunho.</p>
+        {% endif %}
+    </div>
+    {% else %}
+    {% call modulo_card() %}
+    <p class="text-muted mb-0">Selecione ou crie uma versão à esquerda.</p>
+    {% endcall %}
+    {% endif %}
+    </div>
+</div>
+</div>
+{% endblock %}

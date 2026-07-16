@@ -57,6 +57,12 @@ class PedagogicoService:
 
     def invalidar_cache(self) -> None:
         _PED_CACHE.clear()
+        try:
+            from app.services.lista_service import get_lista_service
+
+            get_lista_service().invalidar_cache_formulario()
+        except Exception:
+            pass
 
     def _load_turmas(self) -> list[dict]:
         self.ensure_seed()

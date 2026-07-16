@@ -1,5 +1,7 @@
 """Testes do serviço de servidores (PostgreSQL)."""
 
+from datetime import date
+
 import pytest
 
 from app.services.excel_service import ExcelService
@@ -40,15 +42,41 @@ def test_search_by_nome():
     assert len(results) >= 1
 
 
+def test_busca_rapida_carrega_dados_da_contagem(servidor_service, monkeypatch):
+    monkeypatch.setattr(servidor_service, "_backup_antes_escrita", lambda: None)
+    servidor_service.create({
+        "nome": "SERVIDORA PARA CONTAGEM",
+        "perfil": "Servidor",
+        "cpf": "16845476870",
+        "cargo_funcao": "PEFM",
+        "cat": "O",
+        "quadro": "QM",
+        "nascimento": "1985-06-12",
+        "escola_sede": "EE TESTE",
+    })
+
+    encontrado = servidor_service.busca_rapida("SERVIDORA PARA CONTAGEM")[0]
+
+    assert encontrado.quadro == "QM"
+    assert encontrado.nascimento == date(1985, 6, 12)
+    assert encontrado.escola_sede == "EE TESTE"
+
+
 def test_get_next_id():
     next_id = get_servidor_service().get_next_id()
     assert next_id.startswith("SERV-")
 
 
-def test_get_listas():
+def test_get_listas(clean_db):
+    from app.services.lista_service import get_lista_service
+
+    get_lista_service().incluir("perfil", "Servidor")
     listas = get_servidor_service().get_listas()
     assert "perfil" in listas
     assert len(listas["perfil"]) >= 1
+    assert "disciplina" in listas
+    assert len(listas["disciplina"]) >= 1
+    assert "cargo" in listas
 
 
 def test_crud_servidor(servidor_service):

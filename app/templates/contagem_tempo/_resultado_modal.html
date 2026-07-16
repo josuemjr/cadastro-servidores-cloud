@@ -1,0 +1,120 @@
+{# Memória detalhada + histórico #}
+{% set res = (ficha.resultado if ficha and ficha.resultado is defined else none) %}
+{% set mem = (res.memoria if res and res.memoria is defined else none) %}
+
+<div class="modal fade" id="ctResultadoModal" tabindex="-1" aria-labelledby="ctResultadoModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="ctResultadoModalLabel">Memória de cálculo</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body">
+        {% if res %}
+        <p class="small text-muted mb-3">
+          Versão: <strong>{{ res.versao_regra or 'v1_excel_2024' }}</strong>
+          · Motor: {{ res.motor or (mem.motor if mem else 'v1') }}
+          · Período: {{ res.periodo_inicio | fmt_data if res.periodo_inicio else '—' }} a {{ res.periodo_fim | fmt_data if res.periodo_fim else '—' }}
+          · Idade: {{ res.idade_detalhada or res.idade or '—' }}
+        </p>
+
+        {% if mem and mem.observacoes_regra %}
+        <ul class="small text-muted mb-3">
+          {% for obs in mem.observacoes_regra %}
+          <li>{{ obs }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% set t = res.totais or {} %}
+        {% set tx = res.textos or {} %}
+        <div class="row g-2 ct-resultado-grid mb-4">
+          {% for label, key in [
+            ('U.A. / U.E.', 'ua_ue'),
+            ('Cargo', 'cargo'),
+            ('Função', 'funcao'),
+            ('Cargo + Função', 'cargo_funcao'),
+            ('Magistério', 'magisterio'),
+            ('LC 1093/09', 'lc_1093'),
+            ('Prof. Eventual', 'prof_eventual'),
+            ('Adicional ATS', 'adicional_ats'),
+            ('Aposentadoria', 'aposentadoria'),
+            ('Aposentadoria Especial', 'aposentadoria_especial'),
+          ] %}
+          <div class="col-6 col-md-4 col-xl-3">
+            <div class="ct-result-item">
+              <div class="label">{{ label }}</div>
+              <div class="dias">{{ t.get(key, 0) }} dias</div>
+              <div class="texto">{{ tx.get(key) or '—' }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        {% if mem and mem.situacoes %}
+        <h6 class="mb-2">Situações e efeitos</h6>
+        <div class="table-responsive mb-4">
+          <table class="table table-sm table-striped">
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Nome</th>
+                <th class="text-end">Dias</th>
+                <th>Líquido</th>
+                <th>ATS</th>
+                <th>Aposent.</th>
+                <th>Especial</th>
+                <th>Fundamento</th>
+              </tr>
+            </thead>
+            <tbody>
+            {% for s in mem.situacoes %}
+              <tr>
+                <td>{{ s.codigo or '—' }}</td>
+                <td>{{ s.nome or '—' }}</td>
+                <td class="text-end">{{ s.dias or 0 }}</td>
+                <td>{% if s.desconta_liquido %}Desconta{% else %}Mantém{% endif %}</td>
+                <td>{% if s.conta_ats %}Conta{% else %}Não{% endif %}</td>
+                <td>{% if s.conta_aposentadoria %}Conta{% else %}Não{% endif %}</td>
+                <td>{% if s.conta_aposentadoria_especial %}Conta{% else %}Não{% endif %}</td>
+                <td class="small">{{ s.fundamento or '—' }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="small text-muted">Sem detalhamento de situações neste cálculo. Recalcule a ficha para regenerar a memória.</p>
+        {% endif %}
+
+        {% else %}
+        <p class="text-muted mb-0">Salve a ficha para gerar o resultado e a memória de cálculo.</p>
+        {% endif %}
+
+        {% if historicos %}
+        <h6 class="mb-2">Histórico de cálculos</h6>
+        <div class="table-responsive">
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Quando</th><th>Usuário</th><th>Regra</th><th>Cargo+Função</th><th>Aposentadoria</th></tr></thead>
+            <tbody>
+            {% for h in historicos %}
+              {% set rt = (h.resultado.totais if h.resultado is defined and h.resultado else {}) %}
+              <tr>
+                <td>{{ h.calculado_em or '—' }}</td>
+                <td>{{ h.usuario or '—' }}</td>
+                <td>{{ h.versao_regra or '—' }}</td>
+                <td>{{ rt.get('cargo_funcao', '—') }}</td>
+                <td>{{ rt.get('aposentadoria', '—') }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import delete, func, select
 
@@ -20,6 +20,8 @@ if TYPE_CHECKING:
     from app.services.servidor_service import ServidorService
 
 _LISTA_CACHE = TtlCache(300.0)
+# Formulário completo e cargos (módulos PF/VF) — TTL mais curto, invalidados em escrita
+_LISTA_FORM_CACHE = TtlCache(120.0)
 
 # Lista gerenciada → colunas em servidores a atualizar no rename (cascade)
 CASCADE_LISTA_COLUNAS: dict[str, list[str]] = {
@@ -85,6 +87,11 @@ class ListaService:
 
     def invalidar_cache(self) -> None:
         _LISTA_CACHE.clear()
+        _LISTA_FORM_CACHE.clear()
+
+    def invalidar_cache_formulario(self) -> None:
+        """Invalida só o cache montado para formulários (cargos/pedagógico)."""
+        _LISTA_FORM_CACHE.clear()
 
     def _load_map(self) -> dict[str, list[str]]:
         cached = _LISTA_CACHE.get("map")
@@ -220,16 +227,60 @@ class ListaService:
         self.invalidar_cache()
         return sum(len(v) for v in importadas.values())
 
+    @staticmethod
+    def _cargos_distintos_servidores() -> list[str]:
+        from sqlalchemy import select
+
+        from app.db.models import ServidorRow
+        from app.db.session import session_scope
+
+        with session_scope() as session:
+            return list(
+                session.scalars(
+                    select(ServidorRow.cargo_funcao)
+                    .where(
+                        ServidorRow.cargo_funcao.is_not(None),
+                        ServidorRow.cargo_funcao != "",
+                    )
+                    .distinct()
+                ).all()
+            )
+
+    def montar_listas_cargo(self) -> dict[str, list[str]]:
+        """
+        Lista leve só com cargos — usada por Prontuário/Vantagens.
+        Evita carregar Pedagógico (disciplinas/turmas) desnecessariamente.
+        """
+        cached = _LISTA_FORM_CACHE.get("cargo")
+        if cached is not None:
+            return {"cargo": list(cached)}
+
+        cargo_lista = list(self.get_all().get("cargo", []))
+        for cargo in self._cargos_distintos_servidores():
+            if cargo and cargo not in cargo_lista:
+                cargo_lista.append(cargo)
+        _LISTA_FORM_CACHE.set("cargo", cargo_lista)
+        return {"cargo": list(cargo_lista)}
+
     def montar_listas_formulario(
         self,
         servidor_service: "ServidorService | None" = None,
         pedagogico_service: "PedagogicoService | None" = None,
         excel_service: "ExcelService | None" = None,
     ) -> dict[str, list[str]]:
-        """Monta dict de listas para formulários e relatórios."""
+        """Monta dict de listas para formulários e relatórios (com cache TTL)."""
+        cached = _LISTA_FORM_CACHE.get("formulario")
+        if cached is not None:
+            # cópia rasa para o caller não corromper o cache
+            return {
+                k: (list(v) if isinstance(v, list) else v)
+                for k, v in cached.items()
+            }
+
         from app.services.pedagogico_service import PedagogicoService
 
-        listas = self.get_all()
+        # Cópia do mapa gerenciado — nunca mutar o objeto do _LISTA_CACHE
+        listas: dict[str, Any] = {k: list(v) for k, v in self.get_all().items()}
         ped = pedagogico_service or PedagogicoService()
         listas["disciplina"] = list(ped.get_disciplinas())
         turmas_reg = ped.get_turmas_registros()
@@ -242,7 +293,6 @@ class ListaService:
             }
             for t in turmas_reg
         ]
-        # Turno: unifica lista gerenciada com opções canônicas do Pedagógico
         turnos_ped = list(ped.get_turnos())
         turnos_lista = list(listas.get("turno") or [])
         for t in turnos_ped:
@@ -250,26 +300,17 @@ class ListaService:
                 turnos_lista.append(t)
         listas["turno"] = turnos_lista
 
-        # Cargos distintos via SQL (evita carregar todos os servidores)
-        from app.db.models import ServidorRow
-        from app.db.session import session_scope
-        from sqlalchemy import select
-
-        with session_scope() as session:
-            cargos = session.scalars(
-                select(ServidorRow.cargo_funcao)
-                .where(
-                    ServidorRow.cargo_funcao.is_not(None),
-                    ServidorRow.cargo_funcao != "",
-                )
-                .distinct()
-            ).all()
         cargo_lista = list(listas.get("cargo", []))
-        for cargo in cargos:
+        for cargo in self._cargos_distintos_servidores():
             if cargo and cargo not in cargo_lista:
                 cargo_lista.append(cargo)
         listas["cargo"] = cargo_lista
-        return listas
+
+        _LISTA_FORM_CACHE.set("formulario", listas)
+        return {
+            k: (list(v) if isinstance(v, list) else v)
+            for k, v in listas.items()
+        }
 
 
 _lista_service: ListaService | None = None

@@ -174,6 +174,8 @@ def test_http_pagina_e_inclusao(clean_db, tmp_path, monkeypatch):
         "app_name": "Cadastro",
         "school_name": "Escola",
         "school_city": "Campinas",
+        "is_cloud_runtime": False,
+        "database_url": None,
     })()
 
     from app.services import prontuario_funcional_service as mod

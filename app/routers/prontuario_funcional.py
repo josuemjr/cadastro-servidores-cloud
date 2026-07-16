@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.core.constants import OperacaoAuditoria
 from app.core.dependencies import require_permission
 from app.core.formatters import formatar_data
+from app.core.permissions import has_permission
 from app.core.templates_helper import build_template_context, render
 from app.models.relatorios import RelatorioConfig
 from app.schemas.prontuario_funcional import MOTIVOS, ProntuarioFuncionalForm
@@ -32,16 +33,22 @@ auditoria = AuditoriaService()
 pdf_service = PDFService()
 
 
-def _ctx(request, user, **kw):
+def _listas_cargo_se_formulario(*, precisa_formulario: bool) -> dict:
+    """Só carrega cargos quando o formulário de inclusão/edição está na tela."""
+    if not precisa_formulario:
+        return {"cargo": []}
     try:
-        listas = servidores.get_listas()
+        return servidores.get_listas_cargo()
     except Exception:
-        listas = {"cargo": []}
+        return {"cargo": []}
+
+
+def _ctx(request, user, *, precisa_formulario: bool = False, **kw):
     return build_template_context(
         request, user,
         motivos=MOTIVOS,
         contagens=pf.contar(),
-        listas=listas,
+        listas=_listas_cargo_se_formulario(precisa_formulario=precisa_formulario),
         **kw,
     )
 
@@ -152,8 +159,11 @@ async def prontuario_page(
         aba = "recebidos"
     filtros = _filtros_request(request)
     itens = pf.listar(aba, **filtros)
+    pode_editar = has_permission(user, "alterar") or has_permission(user, "incluir")
+    precisa_form = pode_editar and aba in ("recebidos", "enviados")
     return render(templates, request, "prontuario_funcional/index.html", _ctx(
         request, user,
+        precisa_formulario=precisa_form,
         aba=aba,
         itens=itens,
         editando=None,
@@ -180,6 +190,7 @@ async def alterar_form(
     itens = pf.listar(tipo, **filtros)
     return render(templates, request, "prontuario_funcional/index.html", _ctx(
         request, user,
+        precisa_formulario=True,
         aba=tipo,
         itens=itens,
         editando=item,
@@ -200,6 +211,7 @@ async def historico_servidor(
     nome = itens[0]["nome"] if itens else ""
     return render(templates, request, "prontuario_funcional/index.html", _ctx(
         request, user,
+        precisa_formulario=False,
         aba="historico",
         itens=itens,
         editando=None,

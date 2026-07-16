@@ -66,6 +66,11 @@ def test_incluir_duplicado_rejeita(lista_service):
 
 
 def test_importar_do_excel(lista_service, excel_service):
+    from pathlib import Path
+
+    caminho = Path(getattr(excel_service.settings, "excel_path", "") or "")
+    if not caminho.exists():
+        pytest.skip(f"Planilha Excel ausente no ambiente de teste: {caminho}")
     total = lista_service.importar_do_excel(excel_service)
     assert total > 0
     data = lista_service.get_all()
@@ -83,3 +88,23 @@ def test_montar_listas_formulario_disciplina_do_pedagogico(lista_service, servid
     assert "turma" in listas
     assert len(listas["disciplina"]) > 0
     assert listas.get("tipo_atribuicao") or listas.get("perfil")
+
+
+def test_montar_listas_cargo_leve_e_cache(lista_service, servidor_service):
+    lista_service.incluir("cargo", "PEB-I / PROF I")
+    a = lista_service.montar_listas_cargo()
+    b = lista_service.montar_listas_cargo()
+    assert "cargo" in a
+    assert "PEB-I / PROF I" in a["cargo"]
+    assert a["cargo"] == b["cargo"]
+    # Mutação do retorno não corrompe o cache
+    a["cargo"].append("__MUT__")
+    c = lista_service.montar_listas_cargo()
+    assert "__MUT__" not in c["cargo"]
+
+    full = lista_service.montar_listas_formulario(servidor_service=servidor_service)
+    assert "disciplina" in full
+    assert "cargo" in full
+    lista_service.invalidar_cache_formulario()
+    d = lista_service.montar_listas_cargo()
+    assert "PEB-I / PROF I" in d["cargo"]

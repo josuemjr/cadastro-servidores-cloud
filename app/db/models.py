@@ -491,6 +491,75 @@ class BackupMeta(Base):
         }
 
 
+class ContagemTempo(Base):
+    """Ficha de contagem de tempo por servidor (payload com períodos e resultado)."""
+
+    __tablename__ = "contagem_tempo"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    id_servidor: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    cpf: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
+
+    def to_dict(self) -> dict[str, Any]:
+        data = dict(self.payload or {})
+        data["id"] = self.id
+        data["id_servidor"] = self.id_servidor
+        data["cpf"] = self.cpf
+        data["ativo"] = self.ativo
+        return data
+
+
+class ContagemHistoricoCalculo(Base):
+    """Snapshot versionado do resultado da contagem (memória de cálculo)."""
+
+    __tablename__ = "contagem_historico_calculo"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ficha_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        data = dict(self.payload or {})
+        data["id"] = self.id
+        data["ficha_id"] = self.ficha_id
+        return data
+
+
+class ContagemRegra(Base):
+    """Versão de regras de contagem (rascunho / ativa / arquivada) com config JSONB."""
+
+    __tablename__ = "contagem_regras"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    versao: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="rascunho", index=True)
+    configuracao: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    criado_por: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    atualizado_por: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ativado_por: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    criado_em: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    atualizado_em: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    ativado_em: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    observacoes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "versao": self.versao,
+            "status": self.status,
+            "configuracao": dict(self.configuracao or {}),
+            "criado_por": self.criado_por,
+            "atualizado_por": self.atualizado_por,
+            "ativado_por": self.ativado_por,
+            "criado_em": self.criado_em,
+            "atualizado_em": self.atualizado_em,
+            "ativado_em": self.ativado_em,
+            "observacoes": self.observacoes or "",
+        }
+
+
 class AuditoriaRow(Base):
     __tablename__ = "auditoria"
 

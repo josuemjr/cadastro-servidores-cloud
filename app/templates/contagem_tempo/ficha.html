@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, modulo_card, flash_messages %}
+{% block title %}Ficha Contagem - {{ app_name }}{% endblock %}
+
+{% block extra_css %}
+<link href="/static/css/contagem_tempo.css?v=20260716v2" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+{% set cats = catalogos.get('cat', []) if catalogos is defined else [] %}
+{% set quadros = catalogos.get('quadro', []) if catalogos is defined else [] %}
+{% set cargos = catalogos.get('cargo_funcao', []) if catalogos is defined else [] %}
+{% set res = (ficha.resultado if ficha and ficha.resultado is defined else none) %}
+{% set rv = regra_vigente if regra_vigente is defined else {} %}
+
+<div class="ct-ficha">
+
+{% call page_header('bi-hourglass-split', 'Contagem de Tempo', ficha.nome or 'Nova ficha') %}
+    {% if ficha and ficha.id %}
+    <a href="/contagem-tempo/excel/{{ ficha.id }}" class="btn-excel"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+    <a href="/contagem-tempo/pdf/{{ ficha.id }}" class="btn-pdf" target="_blank"><i class="bi bi-file-pdf"></i> PDF</a>
+    {% endif %}
+    {% if pode_configurar %}
+    <a href="/contagem-tempo/regras" class="btn btn-outline-secondary btn-sm"><i class="bi bi-sliders"></i> Regras</a>
+    {% endif %}
+    <a href="/contagem-tempo/" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Lista</a>
+{% endcall %}
+
+{{ flash_messages(msg=msg, erro=erro) }}
+
+<form method="post" action="{% if modo == 'editar' %}/contagem-tempo/alterar/{{ ficha.id }}{% else %}/contagem-tempo/incluir{% endif %}" id="form-contagem">
+{% call modulo_card('mb-3') %}
+<h5 class="card-section-title">Dados do servidor</h5>
+<div class="row g-3">
+    <div class="col-lg-5">
+        <label class="form-label">Nome *</label>
+        <input name="nome" id="ct-nome" class="form-control" required value="{{ ficha.nome or '' }}" {% if not pode_editar %}readonly{% endif %}>
+    </div>
+    <div class="col-lg-3">
+        <label class="form-label">CPF *</label>
+        <input name="cpf" id="ct-cpf" class="form-control js-cpf" required maxlength="14" value="{{ ficha.cpf or '' }}" {% if not pode_editar %}readonly{% endif %}>
+    </div>
+    <div class="col-lg-4 position-relative">
+        <label class="form-label">Buscar no cadastro</label>
+        <input type="search" id="ct-busca" class="form-control" placeholder="Nome ou CPF..." autocomplete="off" {% if not pode_editar %}disabled{% endif %}>
+        <div id="ct-busca-resultados" class="list-group position-absolute shadow-sm mt-1 w-100" style="z-index:20; display:none;"></div>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Cargo / Função</label>
+        <select name="cargo_funcao" id="ct-cargo" class="form-select" {% if not pode_editar %}disabled{% endif %}>
+            <option value="">—</option>
+            {% if ficha.cargo_funcao and ficha.cargo_funcao not in cargos %}
+            <option value="{{ ficha.cargo_funcao }}" selected>{{ ficha.cargo_funcao }}</option>
+            {% endif %}
+            {% for v in cargos %}<option value="{{ v }}" {% if ficha.cargo_funcao == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">CAT</label>
+        <select name="cat" id="ct-cat" class="form-select" {% if not pode_editar %}disabled{% endif %}>
+            <option value="">—</option>
+            {% for v in cats %}<option value="{{ v }}" {% if ficha.cat == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">Quadro</label>
+        <select name="quadro" id="ct-quadro" class="form-select" {% if not pode_editar %}disabled{% endif %}>
+            <option value="">—</option>
+            {% for v in quadros %}<option value="{{ v }}" {% if ficha.quadro == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">Nascimento</label>
+        <input type="date" name="nascimento" id="ct-nascimento" class="form-control" value="{{ ficha.nascimento or '' }}" {% if not pode_editar %}readonly{% endif %}>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Unidade escolar atual</label>
+        <input name="unidade_atual" id="ct-unidade" class="form-control" value="{{ ficha.unidade_atual or '' }}" {% if not pode_editar %}readonly{% endif %}>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">ID servidor</label>
+        <input name="id_servidor" id="ct-id-servidor" class="form-control" value="{{ ficha.id_servidor or '' }}" {% if not pode_editar %}readonly{% endif %}>
+    </div>
+    <div class="col-md-9">
+        <label class="form-label">Observações</label>
+        <input name="observacoes" class="form-control" value="{{ ficha.observacoes or '' }}" {% if not pode_editar %}readonly{% endif %}>
+    </div>
+</div>
+{% endcall %}
+
+{% call modulo_card('mb-3') %}
+<div class="ct-periodos-toolbar">
+    <div>
+        <h5 class="card-section-title mb-1">Períodos de serviço</h5>
+        <p class="text-muted small mb-0">Lista compacta — clique em editar para abrir o detalhe.</p>
+    </div>
+    {% if pode_editar %}
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-primary" id="btn-add-comum"><i class="bi bi-plus-lg"></i> Período comum</button>
+        <button type="button" class="btn btn-sm btn-outline-primary" id="btn-add-eventual"><i class="bi bi-plus-lg"></i> Prof. Eventual</button>
+    </div>
+    {% endif %}
+</div>
+<div id="periodos-empty" class="ct-empty-periodos" hidden>Nenhum período. Clique em <strong>Período comum</strong> ou <strong>Prof. Eventual</strong>.</div>
+<div class="table-responsive">
+<table class="table table-hover ct-periodos-table mb-0" id="periodos-table">
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Tipo</th>
+            <th>Intervalo</th>
+            <th>Cargo / Unidade</th>
+            <th class="text-end">Bruto</th>
+            <th class="text-end">Deduções</th>
+            <th class="text-end">Saldo</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody id="periodos-body" aria-live="polite"></tbody>
+</table>
+</div>
+<input type="hidden" name="periodos_json" id="periodos_json" value="[]">
+{% endcall %}
+
+{% if res %}
+{% call modulo_card('mb-3') %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+    <h5 class="card-section-title mb-0">
+        Resultado
+        <span class="badge bg-secondary">{{ res.versao_regra or 'v1_excel_2024' }}</span>
+    </h5>
+    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#ctResultadoModal">
+        <i class="bi bi-journal-text"></i> Ver memória de cálculo
+    </button>
+</div>
+<p class="small text-muted mb-3">
+    Período: {{ res.periodo_inicio | fmt_data if res.periodo_inicio else '—' }} a {{ res.periodo_fim | fmt_data if res.periodo_fim else '—' }}
+    · Idade: {{ res.idade_detalhada or res.idade or '—' }}
+    · Cálculos novos usam: {{ rv.get('versao_regra') or 'v1_excel_2024' }}
+</p>
+{% set t = res.totais or {} %}
+{% set tx = res.textos or {} %}
+<div class="row g-3 ct-resultado-grid">
+    {% for label, key in [
+        ('U.A. / U.E.', 'ua_ue'),
+        ('Cargo', 'cargo'),
+        ('Função', 'funcao'),
+        ('Cargo + Função', 'cargo_funcao'),
+        ('Magistério', 'magisterio'),
+        ('LC 1093/09', 'lc_1093'),
+        ('Prof. Eventual', 'prof_eventual'),
+        ('Adicional ATS', 'adicional_ats'),
+        ('Aposentadoria', 'aposentadoria'),
+        ('Aposentadoria Especial', 'aposentadoria_especial'),
+    ] %}
+    <div class="col-6 col-md-4 col-xl-3">
+        <div class="ct-result-item">
+            <div class="label">{{ label }}</div>
+            <div class="dias">{{ t.get(key, 0) }} dias</div>
+            <div class="texto">{{ tx.get(key) or '—' }}</div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endcall %}
+{% endif %}
+
+{% if pode_editar %}
+<div class="ct-sticky-actions">
+    <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Salvar e calcular</button>
+    {% if modo == 'editar' and ficha.id %}
+    <button type="submit" formaction="/contagem-tempo/recalcular/{{ ficha.id }}" class="btn btn-outline-primary"><i class="bi bi-arrow-repeat"></i> Recalcular</button>
+    {% endif %}
+    <a href="/contagem-tempo/" class="btn btn-outline-secondary">Cancelar</a>
+</div>
+{% endif %}
+</form>
+
+{% include "contagem_tempo/_periodo_modal.html" %}
+{% include "contagem_tempo/_resultado_modal.html" %}
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="application/json" id="ct-config">{{ {
+    'catalogos': catalogos if catalogos is defined else {},
+    'labels_deducao': labels_deducao if labels_deducao is defined else {},
+    'codigos_deducao': codigos_deducao if codigos_deducao is defined else [],
+    'codigos_deducao_fixos': codigos_deducao_fixos if codigos_deducao_fixos is defined else [],
+    'pode_editar': pode_editar,
+    'periodos': ficha.periodos if ficha and ficha.periodos is defined else []
+} | tojson }}</script>
+<script src="/static/js/contagem_tempo.js?v=20260716v2"></script>
+{% endblock %}
