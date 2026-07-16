@@ -15,25 +15,41 @@ def test_disciplinas_padrao(service):
     disciplinas = service.get_disciplinas()
     for d in DISCIPLINAS_PADRAO:
         assert d in disciplinas
+    regs = {r["nome"]: r for r in service.get_disciplinas_registros()}
+    for d in DISCIPLINAS_PADRAO:
+        assert regs[d]["padrao"] is True
 
 
 def test_crud_disciplina(service):
     service.add_disciplina("Matemática")
     assert "Matemática" in service.get_disciplinas()
+    assert service.is_disciplina_padrao("Matemática") is False
     service.atualizar_disciplina("Matemática", "Matemática Avançada")
     assert "Matemática Avançada" in service.get_disciplinas()
     service.remove_disciplina("Matemática Avançada")
     assert "Matemática Avançada" not in service.get_disciplinas()
 
 
+def test_disciplina_marcar_padrao_incluir_e_alterar(service):
+    service.add_disciplina("Filosofia", padrao=True)
+    assert service.is_disciplina_padrao("Filosofia") is True
+    service.atualizar_disciplina("Filosofia", "Filosofia", padrao=False)
+    assert service.is_disciplina_padrao("Filosofia") is False
+    service.atualizar_disciplina("Filosofia", "Filosofia Aplicada", padrao=True)
+    assert "Filosofia Aplicada" in service.get_disciplinas()
+    assert service.is_disciplina_padrao("Filosofia Aplicada") is True
+    assert "Filosofia" not in service.get_disciplinas()
+
+
 def test_alterar_excluir_disciplina_padrao(service):
     turma = service.add_turma("1ºA", "Manhã")
     service.criar_atribuicao(turma["id"], "Classe", "SERV-0001", "PROF TESTE")
-    service.atualizar_disciplina("Classe", "Classe Especial")
+    service.atualizar_disciplina("Classe", "Classe Especial", padrao=True)
     assert "Classe Especial" in service.get_disciplinas()
+    assert service.is_disciplina_padrao("Classe Especial") is True
     atrib = service.get_atribuicoes()[0]
     assert atrib["disciplina"] == "Classe Especial"
-    service.atualizar_disciplina("Classe Especial", "Classe")
+    service.atualizar_disciplina("Classe Especial", "Classe", padrao=True)
     service.remove_disciplina("Arte")
     assert "Arte" not in service.get_disciplinas()
 

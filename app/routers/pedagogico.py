@@ -11,7 +11,7 @@ from app.core.templates_helper import build_template_context, render
 from app.services.auditoria_service import AuditoriaService
 from app.services.servidor_service import get_servidor_service
 from app.services.pdf_service import PDFService
-from app.services.pedagogico_service import DISCIPLINAS_PADRAO, PedagogicoService
+from app.services.pedagogico_service import PedagogicoService
 
 router = APIRouter(prefix="/pedagogico", tags=["pedagogico"])
 settings = get_settings()
@@ -24,6 +24,10 @@ pdf_service = PDFService()
 
 def _ctx(request, user, **kw):
     return build_template_context(request, user, **kw)
+
+
+def _form_bool(valor: str | None) -> bool:
+    return (valor or "").strip().lower() in {"on", "true", "1", "yes", "sim"}
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -42,7 +46,7 @@ async def pedagogico_page(
         turmas=matriz_data["turmas_registros"],
         turnos=pedagogico.get_turnos(),
         disciplinas=matriz_data["disciplinas"],
-        disciplinas_padrao=DISCIPLINAS_PADRAO,
+        disciplinas_registros=pedagogico.get_disciplinas_registros(),
         atribuicoes=matriz_data["atribuicoes"],
         por_turma=matriz_data["por_turma"],
         docentes=docentes,
@@ -123,10 +127,11 @@ async def excluir_turma(
 @router.post("/disciplina/incluir")
 async def incluir_disciplina(
     disciplina: str = Form(...),
+    padrao: str = Form(""),
     user=Depends(require_permission("incluir")),
 ):
     try:
-        pedagogico.add_disciplina(disciplina)
+        pedagogico.add_disciplina(disciplina, padrao=_form_bool(padrao))
         auditoria.registrar(user.username, user.ip, OperacaoAuditoria.INCLUSAO, detalhes=f"Disciplina: {disciplina}")
         return RedirectResponse("/pedagogico/?aba=disciplinas&msg=Disciplina+incluída", status_code=303)
     except ValueError as e:
@@ -137,10 +142,15 @@ async def incluir_disciplina(
 async def alterar_disciplina(
     disciplina_antiga: str = Form(...),
     disciplina: str = Form(...),
+    padrao: str = Form(""),
     user=Depends(require_permission("alterar")),
 ):
     try:
-        pedagogico.atualizar_disciplina(disciplina_antiga, disciplina)
+        pedagogico.atualizar_disciplina(
+            disciplina_antiga,
+            disciplina,
+            padrao=_form_bool(padrao),
+        )
         auditoria.registrar(
             user.username, user.ip, OperacaoAuditoria.ALTERACAO,
             detalhes=f"Disciplina: {disciplina_antiga} → {disciplina}",

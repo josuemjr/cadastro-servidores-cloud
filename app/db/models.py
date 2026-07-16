@@ -131,6 +131,7 @@ class PedagogicoDisciplina(Base):
 
     nome: Mapped[str] = mapped_column(String(128), primary_key=True)
     ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
+    padrao: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
 
 
 class PedagogicoAtribuicao(Base):

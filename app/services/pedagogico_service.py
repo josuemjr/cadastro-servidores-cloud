@@ -52,7 +52,7 @@ class PedagogicoService:
             count = session.scalar(select(PedagogicoDisciplina.nome).limit(1))
             if count is None:
                 for nome in DISCIPLINAS_PADRAO:
-                    session.add(PedagogicoDisciplina(nome=nome))
+                    session.add(PedagogicoDisciplina(nome=nome, ativo=True, padrao=True))
         self._seeded = True
 
     def invalidar_cache(self) -> None:
@@ -71,22 +71,25 @@ class PedagogicoService:
             ).all()
             return _PED_CACHE.set("turmas", [r.to_dict() for r in rows])
 
-    def _load_disciplinas(self) -> list[str]:
+    def _load_disciplinas(self) -> list[dict]:
+        """Lista ativa com metadados: [{nome, padrao}, ...]."""
         self.ensure_seed()
         cached = _PED_CACHE.get("disciplinas")
         if cached is not None:
             return cached
         with session_scope() as session:
-            return _PED_CACHE.set(
-                "disciplinas",
-                list(
-                    session.scalars(
-                        select(PedagogicoDisciplina.nome).where(
-                            PedagogicoDisciplina.ativo.is_(True)
-                        )
-                    ).all()
-                ),
-            )
+            rows = session.scalars(
+                select(PedagogicoDisciplina).where(PedagogicoDisciplina.ativo.is_(True))
+            ).all()
+            dados = [
+                {"nome": r.nome, "padrao": bool(getattr(r, "padrao", False))}
+                for r in rows
+            ]
+            return _PED_CACHE.set("disciplinas", dados)
+
+    @staticmethod
+    def _nomes_disciplinas(regs: list[dict]) -> set[str]:
+        return {str(r.get("nome") or "") for r in regs}
 
     def _load_atribuicoes(self) -> list[dict]:
         self.ensure_seed()
@@ -338,13 +341,18 @@ class PedagogicoService:
 
     # ── Disciplinas ────────────────────────────────────────────────────
 
-    def get_disciplinas(self) -> list[str]:
-        disciplinas = self._load_disciplinas()
-        padrao = [d for d in DISCIPLINAS_PADRAO if d in disciplinas]
-        extras = sorted(d for d in disciplinas if d not in DISCIPLINAS_PADRAO)
-        return padrao + extras
+    def get_disciplinas_registros(self) -> list[dict]:
+        """Disciplinas ativas ordenadas: Padrão primeiro, depois alfabética."""
+        regs = self._load_disciplinas()
+        return sorted(
+            regs,
+            key=lambda d: (0 if d.get("padrao") else 1, (d.get("nome") or "").casefold()),
+        )
 
-    def add_disciplina(self, disciplina: str) -> list[str]:
+    def get_disciplinas(self) -> list[str]:
+        return [d["nome"] for d in self.get_disciplinas_registros()]
+
+    def add_disciplina(self, disciplina: str, *, padrao: bool = False) -> list[str]:
         disciplina = disciplina.strip()
         if not disciplina:
             raise ValueError("Nome da disciplina é obrigatório")
@@ -354,12 +362,21 @@ class PedagogicoService:
                 raise ValueError(f"Disciplina '{disciplina}' já cadastrada")
             if row is not None:
                 row.ativo = True
+                row.padrao = bool(padrao)
             else:
-                session.add(PedagogicoDisciplina(nome=disciplina, ativo=True))
+                session.add(
+                    PedagogicoDisciplina(nome=disciplina, ativo=True, padrao=bool(padrao))
+                )
         self.invalidar_cache()
         return self.get_disciplinas()
 
-    def atualizar_disciplina(self, nome_antigo: str, nome_novo: str) -> list[str]:
+    def atualizar_disciplina(
+        self,
+        nome_antigo: str,
+        nome_novo: str,
+        *,
+        padrao: bool | None = None,
+    ) -> list[str]:
         nome_antigo = nome_antigo.strip()
         nome_novo = nome_novo.strip()
         if not nome_novo:
@@ -368,6 +385,7 @@ class PedagogicoService:
             row = session.get(PedagogicoDisciplina, nome_antigo)
             if row is None or not row.ativo:
                 raise ValueError("Disciplina não encontrada")
+            flag = bool(row.padrao) if padrao is None else bool(padrao)
             if nome_antigo != nome_novo:
                 existente = session.get(PedagogicoDisciplina, nome_novo)
                 if existente is not None and existente.ativo:
@@ -377,7 +395,9 @@ class PedagogicoService:
                     session.flush()
                 session.delete(row)
                 session.flush()
-                session.add(PedagogicoDisciplina(nome=nome_novo, ativo=True))
+                session.add(
+                    PedagogicoDisciplina(nome=nome_novo, ativo=True, padrao=flag)
+                )
                 atribs = session.scalars(
                     select(PedagogicoAtribuicao).where(PedagogicoAtribuicao.disciplina == nome_antigo)
                 ).all()
@@ -391,6 +411,8 @@ class PedagogicoService:
                     .where(ServidorRow.disciplina == nome_antigo)
                     .values(disciplina=nome_novo)
                 )
+            else:
+                row.padrao = flag
         self.invalidar_cache()
         try:
             from app.services.servidor_service import get_servidor_service
@@ -426,7 +448,10 @@ class PedagogicoService:
         return self.get_disciplinas()
 
     def is_disciplina_padrao(self, disciplina: str) -> bool:
-        return disciplina in DISCIPLINAS_PADRAO
+        for item in self._load_disciplinas():
+            if item.get("nome") == disciplina:
+                return bool(item.get("padrao"))
+        return False
 
     # ── Atribuições ────────────────────────────────────────────────────
 
@@ -459,13 +484,13 @@ class PedagogicoService:
         professor: str,
     ) -> dict:
         turmas = self._load_turmas()
-        disciplinas = self._load_disciplinas()
+        nomes_disc = self._nomes_disciplinas(self._load_disciplinas())
         atribs = self._load_atribuicoes()
         turma, disciplina = turma.strip(), disciplina.strip()
         professor = professor.strip().upper()
 
         turma_obj = self._resolver_turma_ref(turmas, turma)
-        if disciplina not in disciplinas:
+        if disciplina not in nomes_disc:
             raise ValueError(f"Disciplina '{disciplina}' não cadastrada")
 
         for a in atribs:
@@ -499,7 +524,7 @@ class PedagogicoService:
         professor: str | None = None,
     ) -> dict:
         turmas = self._load_turmas()
-        disciplinas = self._load_disciplinas()
+        nomes_disc = self._nomes_disciplinas(self._load_disciplinas())
         with session_scope() as session:
             row = session.get(PedagogicoAtribuicao, atribuicao_id)
             if row is None:
@@ -511,7 +536,7 @@ class PedagogicoService:
                 reg["turma"] = turma_obj["nome"]
             if disciplina is not None:
                 disciplina = disciplina.strip()
-                if disciplina not in disciplinas:
+                if disciplina not in nomes_disc:
                     raise ValueError(f"Disciplina '{disciplina}' não cadastrada")
                 reg["disciplina"] = disciplina
             if id_servidor is not None:

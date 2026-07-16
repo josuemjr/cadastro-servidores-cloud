@@ -307,10 +307,14 @@
                 <h5 class="card-section-title">Incluir Disciplina</h5>
                 {% if pode_editar %}
                 <form method="post" action="/pedagogico/disciplina/incluir">
-                    <div class="input-group">
-                        <input name="disciplina" class="form-control" placeholder="Nova disciplina" required>
-                        <button class="btn btn-primary" {% if read_only %}disabled{% endif %}>Adicionar</button>
+                    <div class="mb-2">
+                        <input name="disciplina" class="form-control" placeholder="Nova disciplina" required maxlength="128">
                     </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="padrao" value="on" id="padraoIncluir">
+                        <label class="form-check-label" for="padraoIncluir">Disciplina padrão</label>
+                    </div>
+                    <button class="btn btn-primary" {% if read_only %}disabled{% endif %}>Adicionar</button>
                 </form>
                 {% else %}<p class="text-muted mb-0">Sem permissão para editar.</p>{% endif %}
             </div>
@@ -319,18 +323,18 @@
     <div class="col-lg-7">
         <div class="card modulo-card">
             <div class="card-body">
-                <h5 class="card-section-title">Disciplinas ({{ disciplinas|length }})</h5>
+                <h5 class="card-section-title">Disciplinas ({{ disciplinas_registros|length }})</h5>
                 <div class="table-responsive">
                 <table class="table table-hover datatable mb-0 w-100">
                     <thead>
                         <tr><th>Disciplina</th>{% if pode_editar %}<th class="text-end">Ações</th>{% endif %}</tr>
                     </thead>
                     <tbody>
-                        {% for d in disciplinas %}
+                        {% for d in disciplinas_registros %}
                         <tr>
                             <td>
-                                {{ d }}
-                                {% if d in disciplinas_padrao %}
+                                {{ d.nome }}
+                                {% if d.padrao %}
                                 <span class="badge bg-light text-muted ms-1">Padrão</span>
                                 {% endif %}
                             </td>
@@ -341,8 +345,8 @@
                                     <i class="bi bi-pencil"></i>
                                 </button>
                                 <form method="post" action="/pedagogico/disciplina/excluir" class="d-inline"
-                                      data-confirm="Excluir disciplina {{ d }} e suas atribuições?">
-                                    <input type="hidden" name="disciplina" value="{{ d }}">
+                                      data-confirm="Excluir disciplina {{ d.nome }} e suas atribuições?">
+                                    <input type="hidden" name="disciplina" value="{{ d.nome }}">
                                     <button type="submit" class="btn-table btn-table-excluir" {% if read_only %}disabled{% endif %} title="Excluir"><i class="bi bi-trash"></i></button>
                                 </form>
                                 </div>
@@ -358,7 +362,7 @@
     </div>
 </div>
 
-{% for d in disciplinas %}
+{% for d in disciplinas_registros %}
 {% if pode_editar %}
 <div class="modal fade" id="modalDisciplina{{ loop.index }}" tabindex="-1">
     <div class="modal-dialog">
@@ -369,9 +373,14 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    <input type="hidden" name="disciplina_antiga" value="{{ d }}">
+                    <input type="hidden" name="disciplina_antiga" value="{{ d.nome }}">
                     <label class="form-label">Nome da Disciplina</label>
-                    <input name="disciplina" class="form-control" value="{{ d }}" required>
+                    <input name="disciplina" class="form-control mb-3" value="{{ d.nome }}" required maxlength="128">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="padrao" value="on"
+                               id="padraoEdit{{ loop.index }}" {% if d.padrao %}checked{% endif %}>
+                        <label class="form-check-label" for="padraoEdit{{ loop.index }}">Disciplina padrão</label>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>

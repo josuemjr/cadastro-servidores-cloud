@@ -152,7 +152,13 @@ def importar(data_dir: Path | None = None) -> dict[str, int]:
         for d in disciplinas:
             nome = str(d).strip()
             if nome:
-                session.merge(PedagogicoDisciplina(nome=nome, ativo=True))
+                session.merge(
+                    PedagogicoDisciplina(
+                        nome=nome,
+                        ativo=True,
+                        padrao=nome in DISCIPLINAS_PADRAO,
+                    )
+                )
         n_turmas = 0
         for i, t in enumerate(turmas):
             if isinstance(t, str):
