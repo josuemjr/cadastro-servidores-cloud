@@ -8,7 +8,7 @@ from fastapi import Request
 from fastapi.templating import Jinja2Templates
 from starlette.responses import Response
 
-from app.core.config import get_settings
+from app.core.config import get_settings, _corrigir_texto_utf8
 from app.core.constants import PERMISSOES
 from app.schemas.usuario import UsuarioSessao
 
@@ -21,9 +21,11 @@ def build_template_context(
     """Contexto Jinja unificado (app, escola, permissões, extras)."""
     settings = get_settings()
     ctx: dict[str, Any] = {
-        "app_name": settings.app_name,
-        "school_name": settings.school_name,
-        "school_city": getattr(settings, "school_city", None) or "Campinas - São Paulo",
+        "app_name": _corrigir_texto_utf8(settings.app_name),
+        "school_name": _corrigir_texto_utf8(settings.school_name),
+        "school_city": _corrigir_texto_utf8(
+            getattr(settings, "school_city", None) or "Campinas - São Paulo"
+        ),
         "read_only": False,
     }
     if request is not None:
@@ -57,11 +59,17 @@ def render(
         raw["user_perms"] = set()
     if "app_name" not in raw or "school_name" not in raw or "school_city" not in raw:
         settings = get_settings()
-        raw.setdefault("app_name", settings.app_name)
-        raw.setdefault("school_name", settings.school_name)
+        raw.setdefault("app_name", _corrigir_texto_utf8(settings.app_name))
+        raw.setdefault("school_name", _corrigir_texto_utf8(settings.school_name))
         raw.setdefault(
             "school_city",
-            getattr(settings, "school_city", None) or "Campinas - São Paulo",
+            _corrigir_texto_utf8(
+                getattr(settings, "school_city", None) or "Campinas - São Paulo"
+            ),
         )
+    else:
+        for key in ("app_name", "school_name", "school_city"):
+            if isinstance(raw.get(key), str):
+                raw[key] = _corrigir_texto_utf8(raw[key])
     ctx = {"request": request, **raw}
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)
