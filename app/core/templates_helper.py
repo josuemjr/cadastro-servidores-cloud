@@ -10,7 +10,20 @@ from starlette.responses import Response
 
 from app.core.config import get_settings, _corrigir_texto_utf8
 from app.core.constants import PERMISSOES
+from app.core.cookies import set_csrf_cookie
+from app.core.security import generate_csrf_token
 from app.schemas.usuario import UsuarioSessao
+
+
+def _resolve_csrf_token(request: Request | None) -> str | None:
+    if request is None:
+        return None
+    token = getattr(request.state, "csrf_token", None) or request.cookies.get("csrf_token")
+    if not token:
+        token = generate_csrf_token()
+        request.state.csrf_token = token
+        request.state.csrf_token_new = True
+    return token
 
 
 def build_template_context(
@@ -30,6 +43,9 @@ def build_template_context(
     }
     if request is not None:
         ctx["request"] = request
+        csrf = _resolve_csrf_token(request)
+        if csrf:
+            ctx["csrf_token"] = csrf
     if user is not None:
         ctx["user"] = user
         ctx["user_perms"] = set(PERMISSOES.get(user.perfil, set()))
@@ -39,6 +55,10 @@ def build_template_context(
     else:
         ctx["user_perms"] = set()
     ctx.update(extra)
+    if "csrf_token" not in ctx and request is not None:
+        csrf = _resolve_csrf_token(request)
+        if csrf:
+            ctx["csrf_token"] = csrf
     return ctx
 
 
@@ -71,5 +91,16 @@ def render(
         for key in ("app_name", "school_name", "school_city"):
             if isinstance(raw.get(key), str):
                 raw[key] = _corrigir_texto_utf8(raw[key])
+    if "csrf_token" not in raw:
+        csrf = _resolve_csrf_token(request)
+        if csrf:
+            raw["csrf_token"] = csrf
     ctx = {"request": request, **raw}
-    return templates.TemplateResponse(request, name, ctx, status_code=status_code)
+    response = templates.TemplateResponse(request, name, ctx, status_code=status_code)
+    token = raw.get("csrf_token")
+    if token and (
+        getattr(request.state, "csrf_token_new", False)
+        or not request.cookies.get("csrf_token")
+    ):
+        set_csrf_cookie(response, str(token), request=request, settings=get_settings())
+    return response

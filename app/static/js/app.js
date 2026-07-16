@@ -100,6 +100,15 @@ function initConfirmDialogs() {
     okBtn.addEventListener('click', () => {
         if (!pendingForm) return;
         const form = pendingForm;
+        const typedRequired = (form.getAttribute('data-confirm-typed') || '').trim();
+        if (typedRequired) {
+            const input = form.querySelector('[name="confirmacao"]');
+            const typed = (input && input.value ? input.value : '').trim().toUpperCase();
+            if (typed !== typedRequired.toUpperCase()) {
+                msgEl.textContent = 'Digite ' + typedRequired + ' no campo de confirmação para continuar.';
+                return;
+            }
+        }
         pendingForm = null;
         modal.hide();
         form.dataset.confirmAccepted = '1';

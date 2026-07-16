@@ -103,7 +103,7 @@ def test_salvar_segundo_contato_emergencia(servidor_service):
     assert reloaded.telefone2 == "(19) 98888-7777"
 
 
-def test_importar_do_excel(servidor_service):
+def test_importar_do_excel(clean_db):
     excel = ExcelService()
-    total = servidor_service.importar_do_excel(excel)
+    total = ServidorService().importar_do_excel(excel, confirmar=True)
     assert total > 0

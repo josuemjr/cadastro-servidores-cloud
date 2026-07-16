@@ -5,7 +5,7 @@
 {% call page_header('bi-list-ul', 'Listas de Seleção', 'Opções dos campos suspensos do cadastro') %}
     <a href="/configuracoes/" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Configurações</a>
     <form method="post" action="/configuracoes/listas/importar-excel" class="d-inline"
-          data-confirm="RESTAURAÇÃO DE EMERGÊNCIA: substituir listas.json pelos valores da aba Lista do Excel?"
+          data-confirm="RESTAURAÇÃO DE EMERGÊNCIA: substituir todos os itens da tabela listas no PostgreSQL pelos valores da aba Lista do Excel?"
           data-confirm-ok="Restaurar">
         <button type="submit" class="btn-restaurar" {% if read_only %}disabled{% endif %}>
             <i class="bi bi-exclamation-triangle"></i> Restaurar listas do Excel

@@ -30,7 +30,11 @@
         {% for d in dados %}
         <tr>
             <td class="text-nowrap">
+                {% if "alterar" in user_perms %}
                 <a href="/cadastro/alterar/{{ d.id_servidor }}" class="link-pendencia-servidor" title="Abrir cadastro para completar">{{ d.servidor }}</a>
+                {% else %}
+                <a href="/cadastro/ficha/{{ d.id_servidor }}" class="link-pendencia-servidor" title="Ver ficha do servidor">{{ d.servidor }}</a>
+                {% endif %}
             </td>
             <td class="text-center" data-order="{{ d.total }}">{{ d.total }}</td>
             <td class="td-pendencias" data-search="{{ d.pendencia }}">

@@ -194,7 +194,7 @@ class ServidorService:
                 return item
         return valor
 
-    def _canonico_disciplina_turma(self, campo: str, valor: str | None) -> str | None:
+    def _canonico_disciplina_turma(self, campo: str, valor: str | None, *, turno: str | None = None) -> str | None:
         if not valor:
             return None
         from app.services.pedagogico_service import PedagogicoService
@@ -202,11 +202,21 @@ class ServidorService:
         ped = PedagogicoService()
         if campo == "disciplina":
             opcoes = ped.get_disciplinas()
-        else:
-            opcoes = [t["nome"] for t in ped.get_turmas_registros()]
-        for item in opcoes:
-            if item.lower() == valor.lower():
-                return item
+            for item in opcoes:
+                if item.lower() == valor.lower():
+                    return item
+            return valor
+        turmas = ped.get_turmas_registros()
+        matches = [t for t in turmas if (t.get("nome") or "").lower() == valor.lower()]
+        if turno:
+            by_turno = [
+                t for t in matches
+                if (t.get("turno") or "").lower() == turno.lower()
+            ]
+            if by_turno:
+                return by_turno[0]["nome"]
+        if matches:
+            return matches[0]["nome"]
         return valor
 
     def _aplicar_formatos(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -222,6 +232,10 @@ class ServidorService:
         if out.get("cpf"):
             fmt = formatar_cpf(out["cpf"])
             out["cpf"] = fmt if fmt else out["cpf"]
+            digits = normalizar_cpf_digitos(out["cpf"])
+            out["cpf_digitos"] = digits if digits and len(digits) == 11 else None
+        elif "cpf" in out:
+            out["cpf_digitos"] = None
         if out.get("rg") is not None:
             rg_texto = str(out["rg"]).strip()
             if rg_texto and ("." in rg_texto or "-" in rg_texto):
@@ -254,9 +268,13 @@ class ServidorService:
         elif detalhe and tipo == "Visual":
             out["deficiencia_detalhe"] = self._canonico_lista("deficiencia_visual", str(detalhe))
 
-        for campo in ("disciplina", "turma"):
-            if out.get(campo):
-                out[campo] = self._canonico_disciplina_turma(campo, str(out[campo]))
+        turno_val = out.get("turno")
+        if out.get("disciplina"):
+            out["disciplina"] = self._canonico_disciplina_turma("disciplina", str(out["disciplina"]))
+        if out.get("turma"):
+            out["turma"] = self._canonico_disciplina_turma(
+                "turma", str(out["turma"]), turno=str(turno_val) if turno_val else None
+            )
         for campo in EDITABLE_FIELDS:
             if campo in CAMPOS_DATA or campo == "id_servidor":
                 continue
@@ -345,6 +363,11 @@ class ServidorService:
 
     def _dict_to_row_kwargs(self, registro: dict[str, Any]) -> dict[str, Any]:
         kwargs: dict[str, Any] = {}
+        # Garante cpf_digitos alinhado ao CPF formatado
+        if "cpf" in registro and "cpf_digitos" not in registro:
+            digits = normalizar_cpf_digitos(registro.get("cpf"))
+            registro = dict(registro)
+            registro["cpf_digitos"] = digits if digits and len(digits) == 11 else None
         for col in _SERVIDOR_COLS:
             if col not in registro and col != "ativo":
                 continue
@@ -362,6 +385,46 @@ class ServidorService:
         if "ativo" not in kwargs:
             kwargs["ativo"] = True
         return kwargs
+
+    def cpf_em_uso(self, cpf_digitos: str, *, excluir_id: str | None = None) -> bool:
+        """True se outro servidor ativo já usa este CPF (11 dígitos)."""
+        digits = (cpf_digitos or "").strip()
+        if not digits or len(digits) != 11:
+            return False
+        with session_scope() as session:
+            stmt = select(ServidorRow.id_servidor).where(
+                ServidorRow.ativo.is_(True),
+                ServidorRow.cpf_digitos == digits,
+            )
+            if excluir_id:
+                stmt = stmt.where(ServidorRow.id_servidor != excluir_id)
+            return session.scalars(stmt).first() is not None
+
+    def contar(self, *, apenas_ativos: bool | None = None) -> int:
+        with session_scope() as session:
+            stmt = select(ServidorRow.id_servidor)
+            if apenas_ativos is True:
+                stmt = stmt.where(ServidorRow.ativo.is_(True))
+            elif apenas_ativos is False:
+                stmt = stmt.where(ServidorRow.ativo.is_(False))
+            return len(session.scalars(stmt).all())
+
+    def preview_importacao_excel(self, excel_service) -> dict[str, Any]:
+        """Contagens e avisos antes de restaurar do Excel."""
+        servidores = excel_service.get_all(apenas_ativos=False)
+        cpfs: dict[str, int] = {}
+        for srv in servidores:
+            digits = normalizar_cpf_digitos(srv.cpf)
+            if digits and len(digits) == 11:
+                cpfs[digits] = cpfs.get(digits, 0) + 1
+        duplicados = sum(1 for n in cpfs.values() if n > 1)
+        return {
+            "excel_total": len(servidores),
+            "excel_ativos": sum(1 for s in servidores if s.ativo),
+            "db_total": self.contar(apenas_ativos=None),
+            "db_ativos": self.contar(apenas_ativos=True),
+            "cpf_duplicados_excel": duplicados,
+        }
 
     def _load_rows(
         self,
@@ -718,8 +781,10 @@ class ServidorService:
         self._apos_alteracao_dados()
         return True
 
-    def importar_do_excel(self, excel_service) -> int:
+    def importar_do_excel(self, excel_service, *, confirmar: bool = False) -> int:
         """Importa servidores do Excel para o banco (restauração de emergência)."""
+        if not confirmar:
+            raise ValueError("Confirmação obrigatória: digite RESTAURAR para confirmar")
         servidores = excel_service.get_all(apenas_ativos=False)
         registros = []
         for i, srv in enumerate(servidores):

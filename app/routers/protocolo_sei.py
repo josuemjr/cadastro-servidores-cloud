@@ -213,11 +213,30 @@ async def excluir(
         auditoria.registrar(
             user.username, user.ip, OperacaoAuditoria.EXCLUSAO,
             registro=id_protocolo,
-            detalhes=f"Protocolo SEI {tipo} excluído",
+            detalhes=f"Protocolo SEI {tipo} excluído (lógico)",
         )
         aba = "concluidos" if item and item.get("status") == "Concluído" else tipo
         return _redir(aba, msg="Protocolo excluído")
     return _redir(tipo, erro="Protocolo não encontrado")
+
+
+@router.post("/restaurar/{tipo}")
+async def restaurar_protocolo(
+    tipo: str,
+    id_protocolo: str = Form(...),
+    user=Depends(require_permission("alterar")),
+):
+    if tipo not in ABAS_ATIVAS:
+        return _redir("enviados", erro="Tipo inválido")
+    ok = sei.restaurar(tipo, id_protocolo)
+    if ok:
+        auditoria.registrar(
+            user.username, user.ip, OperacaoAuditoria.ALTERACAO,
+            registro=id_protocolo,
+            detalhes=f"Protocolo SEI {tipo} restaurado",
+        )
+        return _redir(tipo, msg="Protocolo restaurado")
+    return _redir(tipo, erro="Protocolo não encontrado ou já ativo")
 
 
 @router.post("/excluir-todos")

@@ -51,9 +51,20 @@ async def configuracoes_page(
     erro: str = "",
     user=Depends(require_permission("configuracoes")),
 ):
+    preview = None
+    try:
+        preview = servidores.preview_importacao_excel(excel)
+    except Exception:
+        preview = None
     return render(
         templates, request, "configuracoes/index.html",
-        build_template_context(request, user, settings=settings, msg=msg, erro=erro),
+        build_template_context(
+            request, user,
+            settings=settings,
+            msg=msg,
+            erro=erro,
+            import_preview=preview,
+        ),
     )
 
 
@@ -160,14 +171,34 @@ async def listas_importar_excel(user=Depends(require_permission("configuracoes")
 
 
 @router.post("/servidores/importar-excel")
-async def servidores_importar_excel(user=Depends(require_permission("configuracoes"))):
+async def servidores_importar_excel(
+    request: Request,
+    confirmacao: str = Form(""),
+    user=Depends(require_permission("configuracoes")),
+):
+    if (confirmacao or "").strip().upper() != "RESTAURAR":
+        return RedirectResponse(
+            "/configuracoes/?erro=" + quote(
+                "Confirmação inválida. Digite RESTAURAR para restaurar do Excel."
+            ),
+            status_code=303,
+        )
     try:
-        total = servidores.importar_do_excel(excel)
+        preview = servidores.preview_importacao_excel(excel)
+        total = servidores.importar_do_excel(excel, confirmar=True)
         auditoria.registrar(
             user.username, user.ip, OperacaoAuditoria.ALTERACAO,
-            detalhes=f"Importação de servidores do Excel ({total} registros)",
+            detalhes=(
+                f"Importação de servidores do Excel ({total} registros; "
+                f"antes no banco: {preview.get('db_total', '?')})"
+            ),
         )
-        return RedirectResponse(f"/configuracoes/?msg=Servidores+importados+({total})", status_code=303)
+        return RedirectResponse(
+            f"/configuracoes/?msg=" + quote(
+                f"Servidores importados ({total}). Anterior no banco: {preview.get('db_total', 0)}."
+            ),
+            status_code=303,
+        )
     except Exception as exc:
         return RedirectResponse(f"/configuracoes/?erro={quote(str(exc))}", status_code=303)
 

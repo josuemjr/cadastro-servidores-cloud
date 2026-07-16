@@ -64,7 +64,11 @@ class PedagogicoService:
         if cached is not None:
             return cached
         with session_scope() as session:
-            rows = session.scalars(select(PedagogicoTurma).order_by(PedagogicoTurma.id)).all()
+            rows = session.scalars(
+                select(PedagogicoTurma)
+                .where(PedagogicoTurma.ativo.is_(True))
+                .order_by(PedagogicoTurma.id)
+            ).all()
             return _PED_CACHE.set("turmas", [r.to_dict() for r in rows])
 
     def _load_disciplinas(self) -> list[str]:
@@ -75,7 +79,13 @@ class PedagogicoService:
         with session_scope() as session:
             return _PED_CACHE.set(
                 "disciplinas",
-                list(session.scalars(select(PedagogicoDisciplina.nome)).all()),
+                list(
+                    session.scalars(
+                        select(PedagogicoDisciplina.nome).where(
+                            PedagogicoDisciplina.ativo.is_(True)
+                        )
+                    ).all()
+                ),
             )
 
     def _load_atribuicoes(self) -> list[dict]:
@@ -84,7 +94,11 @@ class PedagogicoService:
         if cached is not None:
             return cached
         with session_scope() as session:
-            rows = session.scalars(select(PedagogicoAtribuicao).order_by(PedagogicoAtribuicao.id)).all()
+            rows = session.scalars(
+                select(PedagogicoAtribuicao)
+                .where(PedagogicoAtribuicao.ativo.is_(True))
+                .order_by(PedagogicoAtribuicao.id)
+            ).all()
             return _PED_CACHE.set("atribuicoes", [r.to_dict() for r in rows])
 
     def _next_id(self, prefix: str, items: list[dict], pattern: str) -> str:
@@ -230,21 +244,39 @@ class PedagogicoService:
         if self._turma_par_existe(turmas, nome, turno):
             label = f"{nome} ({turno})" if turno else nome
             raise ValueError(f"Turma '{label}' já cadastrada")
-        registro = {
-            "id": self._next_id("TUR", turmas, r"TUR-(\d+)"),
-            "nome": nome,
-            "turno": turno,
-        }
+        # Reativa turma soft-deleted com mesmo id? cria nova
         with session_scope() as session:
-            session.add(PedagogicoTurma(**registro))
+            inativa = session.scalars(
+                select(PedagogicoTurma).where(
+                    PedagogicoTurma.nome == nome,
+                    PedagogicoTurma.turno == turno,
+                    PedagogicoTurma.ativo.is_(False),
+                )
+            ).first()
+            if inativa is not None:
+                inativa.ativo = True
+                registro = {"id": inativa.id, "nome": inativa.nome, "turno": inativa.turno}
+            else:
+                registro = {
+                    "id": self._next_id("TUR", turmas + self._turmas_inativas(session), r"TUR-(\d+)"),
+                    "nome": nome,
+                    "turno": turno,
+                }
+                session.add(PedagogicoTurma(**{**registro, "ativo": True}))
         self.invalidar_cache()
         return registro
+
+    @staticmethod
+    def _turmas_inativas(session) -> list[dict]:
+        rows = session.scalars(select(PedagogicoTurma).where(PedagogicoTurma.ativo.is_(False))).all()
+        return [r.to_dict() for r in rows]
 
     def atualizar_turma(self, turma_id: str, nome: str | None = None, turno: str | None = None) -> dict:
         turmas = self._load_turmas()
         reg = next((t for t in turmas if t["id"] == turma_id), None)
         if not reg:
             raise ValueError("Turma não encontrada")
+        nome_antigo = reg["nome"]
         nome_final = nome.strip() if nome is not None else reg["nome"]
         turno_final = turno.strip() if turno is not None else reg.get("turno", "")
         if not nome_final:
@@ -254,7 +286,7 @@ class PedagogicoService:
             raise ValueError(f"Turma '{label}' já cadastrada")
         with session_scope() as session:
             row = session.get(PedagogicoTurma, turma_id)
-            if row is None:
+            if row is None or not row.ativo:
                 raise ValueError("Turma não encontrada")
             row.nome = nome_final
             row.turno = turno_final
@@ -263,18 +295,44 @@ class PedagogicoService:
             ).all()
             for a in atribs:
                 a.turma = nome_final
+            if nome_antigo != nome_final:
+                from app.db.models import ServidorRow
+                from sqlalchemy import update
+
+                session.execute(
+                    update(ServidorRow)
+                    .where(ServidorRow.turma == nome_antigo)
+                    .values(turma=nome_final)
+                )
         self.invalidar_cache()
+        try:
+            from app.services.servidor_service import get_servidor_service
+
+            get_servidor_service().invalidar_cache()
+        except Exception:
+            pass
         return {"id": turma_id, "nome": nome_final, "turno": turno_final}
 
     def remove_turma(self, turma_id: str) -> bool:
         with session_scope() as session:
             row = session.get(PedagogicoTurma, turma_id)
-            if row is None:
+            if row is None or not row.ativo:
                 return False
-            session.execute(
-                delete(PedagogicoAtribuicao).where(PedagogicoAtribuicao.turma_id == turma_id)
-            )
-            session.delete(row)
+            row.ativo = False
+            atribs = session.scalars(
+                select(PedagogicoAtribuicao).where(PedagogicoAtribuicao.turma_id == turma_id)
+            ).all()
+            for a in atribs:
+                a.ativo = False
+        self.invalidar_cache()
+        return True
+
+    def restaurar_turma(self, turma_id: str) -> bool:
+        with session_scope() as session:
+            row = session.get(PedagogicoTurma, turma_id)
+            if row is None or row.ativo:
+                return False
+            row.ativo = True
         self.invalidar_cache()
         return True
 
@@ -291,9 +349,13 @@ class PedagogicoService:
         if not disciplina:
             raise ValueError("Nome da disciplina é obrigatório")
         with session_scope() as session:
-            if session.get(PedagogicoDisciplina, disciplina) is not None:
+            row = session.get(PedagogicoDisciplina, disciplina)
+            if row is not None and row.ativo:
                 raise ValueError(f"Disciplina '{disciplina}' já cadastrada")
-            session.add(PedagogicoDisciplina(nome=disciplina))
+            if row is not None:
+                row.ativo = True
+            else:
+                session.add(PedagogicoDisciplina(nome=disciplina, ativo=True))
         self.invalidar_cache()
         return self.get_disciplinas()
 
@@ -304,32 +366,62 @@ class PedagogicoService:
             raise ValueError("Nome da disciplina é obrigatório")
         with session_scope() as session:
             row = session.get(PedagogicoDisciplina, nome_antigo)
-            if row is None:
+            if row is None or not row.ativo:
                 raise ValueError("Disciplina não encontrada")
-            if nome_antigo != nome_novo and session.get(PedagogicoDisciplina, nome_novo) is not None:
-                raise ValueError(f"Disciplina '{nome_novo}' já cadastrada")
             if nome_antigo != nome_novo:
+                existente = session.get(PedagogicoDisciplina, nome_novo)
+                if existente is not None and existente.ativo:
+                    raise ValueError(f"Disciplina '{nome_novo}' já cadastrada")
+                if existente is not None and not existente.ativo:
+                    session.delete(existente)
+                    session.flush()
                 session.delete(row)
                 session.flush()
-                session.add(PedagogicoDisciplina(nome=nome_novo))
+                session.add(PedagogicoDisciplina(nome=nome_novo, ativo=True))
                 atribs = session.scalars(
                     select(PedagogicoAtribuicao).where(PedagogicoAtribuicao.disciplina == nome_antigo)
                 ).all()
                 for a in atribs:
                     a.disciplina = nome_novo
+                from app.db.models import ServidorRow
+                from sqlalchemy import update
+
+                session.execute(
+                    update(ServidorRow)
+                    .where(ServidorRow.disciplina == nome_antigo)
+                    .values(disciplina=nome_novo)
+                )
         self.invalidar_cache()
+        try:
+            from app.services.servidor_service import get_servidor_service
+
+            get_servidor_service().invalidar_cache()
+        except Exception:
+            pass
         return self.get_disciplinas()
 
     def remove_disciplina(self, disciplina: str) -> list[str]:
         disciplina = disciplina.strip()
         with session_scope() as session:
             row = session.get(PedagogicoDisciplina, disciplina)
-            if row is None:
+            if row is None or not row.ativo:
                 raise ValueError("Disciplina não encontrada")
-            session.execute(
-                delete(PedagogicoAtribuicao).where(PedagogicoAtribuicao.disciplina == disciplina)
-            )
-            session.delete(row)
+            row.ativo = False
+            atribs = session.scalars(
+                select(PedagogicoAtribuicao).where(PedagogicoAtribuicao.disciplina == disciplina)
+            ).all()
+            for a in atribs:
+                a.ativo = False
+        self.invalidar_cache()
+        return self.get_disciplinas()
+
+    def restaurar_disciplina(self, disciplina: str) -> list[str]:
+        disciplina = disciplina.strip()
+        with session_scope() as session:
+            row = session.get(PedagogicoDisciplina, disciplina)
+            if row is None or row.ativo:
+                raise ValueError("Disciplina não encontrada ou já ativa")
+            row.ativo = True
         self.invalidar_cache()
         return self.get_disciplinas()
 
@@ -450,9 +542,18 @@ class PedagogicoService:
     def excluir_atribuicao(self, atribuicao_id: str) -> bool:
         with session_scope() as session:
             row = session.get(PedagogicoAtribuicao, atribuicao_id)
-            if row is None:
+            if row is None or not row.ativo:
                 return False
-            session.delete(row)
+            row.ativo = False
+        self.invalidar_cache()
+        return True
+
+    def restaurar_atribuicao(self, atribuicao_id: str) -> bool:
+        with session_scope() as session:
+            row = session.get(PedagogicoAtribuicao, atribuicao_id)
+            if row is None or row.ativo:
+                return False
+            row.ativo = True
         self.invalidar_cache()
         return True
 

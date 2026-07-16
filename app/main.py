@@ -98,6 +98,10 @@ app = FastAPI(
 
 from starlette.middleware.gzip import GZipMiddleware
 
+from app.core.csrf_middleware import CsrfMiddleware
+
+# CSRF antes do GZip para validar o body já parseável
+app.add_middleware(CsrfMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=500)
 
 app.mount("/static", StaticFiles(directory=str(settings.static_dir)), name="static")

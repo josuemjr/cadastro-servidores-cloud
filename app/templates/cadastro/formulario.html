@@ -218,14 +218,27 @@
                             {% endfor %}
                         </select>
                     </div>
-                    <div class="col-md-3"><label class="form-label">Disciplina</label><input name="disciplina" class="form-control" list="disciplinas-list" value="{{ servidor.disciplina | fmt_campo if servidor else '' }}">
-                        <datalist id="disciplinas-list">{% for v in listas.get('disciplina',[]) %}<option value="{{ v }}">{% endfor %}</datalist>
+                    <div class="col-md-3"><label class="form-label">Disciplina</label>
+                        <select name="disciplina" class="form-select">
+                            <option value="">Selecione</option>
+                            {% for v in listas.get('disciplina', []) %}
+                            <option value="{{ v }}" {% if servidor and servidor.disciplina==v %}selected{% endif %}>{{ v }}</option>
+                            {% endfor %}
+                        </select>
                     </div>
-                    <div class="col-md-3"><label class="form-label">Turma</label><input name="turma" class="form-control" list="turmas-list" value="{{ servidor.turma | fmt_campo if servidor else '' }}">
-                        <datalist id="turmas-list">{% for v in listas.get('turma',[]) %}<option value="{{ v }}">{% endfor %}</datalist>
+                    <div class="col-md-3"><label class="form-label">Turma</label>
+                        <select name="turma" class="form-select" id="selectTurma">
+                            <option value="">Selecione</option>
+                            {% for t in listas.get('turma_opcoes', []) %}
+                            <option value="{{ t.value }}" data-turno="{{ t.turno }}"
+                                {% if servidor and servidor.turma==t.value and (not servidor.turno or servidor.turno==t.turno) %}selected{% elif servidor and servidor.turma==t.value and not t.turno %}selected{% endif %}>
+                                {{ t.label }}
+                            </option>
+                            {% endfor %}
+                        </select>
                     </div>
                     <div class="col-md-3"><label class="form-label">Turno</label>
-                        <select name="turno" class="form-select">
+                        <select name="turno" class="form-select" id="selectTurno">
                             <option value="">Selecione</option>
                             {% for v in listas.get('turno',[]) %}
                             <option value="{{ v }}" {% if servidor and servidor.turno==v %}selected{% endif %}>{{ v }}</option>
@@ -374,6 +387,20 @@
     });
     if (multipla) multipla.addEventListener('change', atualizar);
     atualizar();
+})();
+</script>
+<script>
+(function () {
+    const turma = document.getElementById('selectTurma');
+    const turno = document.getElementById('selectTurno');
+    if (!turma || !turno) return;
+    turma.addEventListener('change', function () {
+        const opt = turma.options[turma.selectedIndex];
+        const t = opt && opt.getAttribute('data-turno');
+        if (t) {
+            turno.value = t;
+        }
+    });
 })();
 </script>
 {% endblock %}

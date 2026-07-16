@@ -3,10 +3,18 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+_INSECURE_SECRET_KEYS = frozenset({
+    "",
+    "change-me-in-production",
+    "changeme",
+    "secret",
+    "secret_key",
+})
 
 
 def _corrigir_texto_utf8(valor: str) -> str:
@@ -65,6 +73,21 @@ class Settings(BaseSettings):
     # postgresql+psycopg://postgres:senha@localhost:5432/cadastro_servidores
     # postgresql://postgres.xxx:senha@aws-0-sa-east-1.pooler.supabase.com:6543/postgres
     database_url: str = ""
+
+    @model_validator(mode="after")
+    def _reject_insecure_secret_key(self) -> "Settings":
+        """Bloqueia SECRET_KEY padrão fora de DEBUG (produção/escola)."""
+        key = (self.secret_key or "").strip()
+        insecure = key.lower() in _INSECURE_SECRET_KEYS
+        too_short = len(key) < 32
+        # Nuvem sempre exige chave forte; local com DEBUG=true permite default para testes.
+        enforce = (not self.debug) or self.is_cloud_runtime
+        if enforce and (insecure or too_short):
+            raise ValueError(
+                "SECRET_KEY insegura ou curta. Defina SECRET_KEY no .env com pelo menos "
+                "32 caracteres aleatórios (não use change-me-in-production)."
+            )
+        return self
 
     @property
     def is_cloud_runtime(self) -> bool:

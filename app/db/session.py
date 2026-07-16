@@ -106,10 +106,12 @@ def init_db() -> None:
     # Importa modelos para registrar no metadata
     from app.db import models  # noqa: F401
     from app.db.migrate_estoque import migrate_estoque_schema
+    from app.db.migrate_integridade import migrate_integridade_schema
 
     engine = get_engine()
     Base.metadata.create_all(bind=engine)
     migrate_estoque_schema()
+    migrate_integridade_schema()
     with engine.connect() as conn:
         conn.execute(text("SELECT 1"))
         conn.commit()

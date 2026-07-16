@@ -1,4 +1,4 @@
-"""Serviço de validação de pendências."""
+"""Serviço de validação de pendências e formulário de cadastro."""
 
 from datetime import date, datetime
 
@@ -9,14 +9,14 @@ from app.core.constants import (
     PENDENCIAS_CAMPOS_COM_ATRIBUICAO,
     PENDENCIAS_CAMPOS_DOCENTE,
 )
-from app.core.formatters import cpf_valido, celular_valido, rs_pv_valido
+from app.core.formatters import celular_valido, cpf_valido, normalizar_cpf_digitos, rs_pv_valido
 from app.core.strings import normalizar_texto
 from app.models.servidor import Servidor
 from app.services.servidor_service import ServidorService, get_servidor_service
 
 
 class ValidacaoService:
-    """Valida integridade dos dados da planilha."""
+    """Valida integridade dos dados do cadastro (formulário e pendências)."""
 
     _pendencias_cache: list[dict] | None = None
     _pendencias_cache_ts: float = 0.0
@@ -55,6 +55,18 @@ class ValidacaoService:
             return False
         return tipo in {"sem atribuição", "sem atribuicao", "sem atribuiçao"}
 
+    def _dict_to_servidor_view(self, data: dict, *, id_servidor: str | None = None) -> Servidor:
+        """Monta Servidor leve a partir do dict do formulário para regras condicionais."""
+        campos = {f.name for f in Servidor.__dataclass_fields__.values()}
+        kwargs = {k: data.get(k) for k in campos if k in data}
+        kwargs.setdefault("row_index", 0)
+        kwargs.setdefault("nome", data.get("nome") or "")
+        if id_servidor:
+            kwargs["id_servidor"] = id_servidor
+        elif data.get("id_servidor"):
+            kwargs["id_servidor"] = data.get("id_servidor")
+        return Servidor(**kwargs)
+
     def _deve_verificar(self, srv: Servidor, campo: str) -> bool:
         """Aplica regras condicionais conforme o cadastro do servidor."""
         if campo in PENDENCIAS_CAMPOS_DOCENTE and not srv.is_docente:
@@ -64,7 +76,6 @@ class ValidacaoService:
             return False
 
         if campo in PENDENCIAS_CAMPOS_AFASTAMENTO:
-            # Só exige detalhes quando o servidor está afastado (Sim)
             return self._eh_sim(srv.afastamento)
 
         if campo == "deficiencia_tipo":
@@ -80,6 +91,47 @@ class ValidacaoService:
             return self._eh_sim(srv.deficiencia_multipla)
 
         return True
+
+    def _erros_campos_obrigatorios(self, srv: Servidor) -> list[str]:
+        """Mesmas regras de pendências — fonte única para formulário e relatório."""
+        itens: list[str] = []
+        for campo in PENDENCIAS_CAMPOS:
+            if not self._deve_verificar(srv, campo):
+                continue
+            valor = getattr(srv, campo, None)
+            if self._is_empty(valor):
+                itens.append(self._descricao(campo))
+        return itens
+
+    def _erros_pedagogico(self, srv: Servidor) -> list[str]:
+        """Garante disciplina/turma/turno alinhados ao módulo Pedagógico."""
+        if not srv.is_docente or self._sem_atribuicao(srv):
+            return []
+        erros: list[str] = []
+        from app.services.pedagogico_service import PedagogicoService
+
+        ped = PedagogicoService()
+        disciplinas = {d.casefold() for d in ped.get_disciplinas()}
+        if srv.disciplina and srv.disciplina.casefold() not in disciplinas:
+            erros.append("Disciplina não cadastrada no Pedagógico")
+        turmas = ped.get_turmas_registros()
+        if srv.turma:
+            nomes = [t for t in turmas if (t.get("nome") or "").casefold() == srv.turma.casefold()]
+            if not nomes:
+                erros.append("Turma não cadastrada no Pedagógico")
+            elif len(nomes) > 1 and srv.turno:
+                match = [
+                    t for t in nomes
+                    if (t.get("turno") or "").casefold() == (srv.turno or "").casefold()
+                ]
+                if not match:
+                    erros.append("Turma/turno não correspondem a um registro do Pedagógico")
+            elif len(nomes) > 1 and not srv.turno:
+                erros.append("Informe o turno para identificar a turma no Pedagógico")
+        turnos = {t.casefold() for t in ped.get_turnos()}
+        if srv.turno and srv.turno.casefold() not in turnos:
+            erros.append("Turno inválido (use as opções do Pedagógico)")
+        return erros
 
     def verificar_pendencias(
         self,
@@ -100,13 +152,7 @@ class ValidacaoService:
             servidores = self.servidores.get_all()
         resultado: list[dict] = []
         for srv in servidores or []:
-            itens: list[str] = []
-            for campo in PENDENCIAS_CAMPOS:
-                if not self._deve_verificar(srv, campo):
-                    continue
-                valor = getattr(srv, campo, None)
-                if self._is_empty(valor):
-                    itens.append(self._descricao(campo))
+            itens = self._erros_campos_obrigatorios(srv)
             if not itens:
                 continue
             resultado.append({
@@ -127,8 +173,15 @@ class ValidacaoService:
         pends = self.verificar_pendencias(servidores=servidores)
         return sum(int(p.get("total") or 0) for p in pends)
 
-    def validar_servidor(self, data: dict) -> list[str]:
-        erros = []
+    def validar_servidor(
+        self,
+        data: dict,
+        *,
+        modo: str = "incluir",
+        id_servidor: str | None = None,
+    ) -> list[str]:
+        """Validação unificada para incluir/alterar (formato + campos + CPF + pedagógico)."""
+        erros: list[str] = []
         if not data.get("nome"):
             erros.append("Nome é obrigatório")
         cpf = data.get("cpf")
@@ -140,4 +193,22 @@ class ValidacaoService:
         celular = data.get("celular")
         if celular and not celular_valido(celular):
             erros.append("Celular inválido (use o padrão (00) 00000-0000)")
-        return erros
+
+        srv = self._dict_to_servidor_view(data, id_servidor=id_servidor)
+        erros.extend(self._erros_campos_obrigatorios(srv))
+        erros.extend(self._erros_pedagogico(srv))
+
+        digits = normalizar_cpf_digitos(cpf) if cpf else ""
+        if digits and len(digits) == 11:
+            excluir = id_servidor if modo == "alterar" else None
+            if self.servidores.cpf_em_uso(digits, excluir_id=excluir):
+                erros.append("CPF já cadastrado para outro servidor ativo")
+
+        # Remove duplicatas preservando ordem
+        vistos: set[str] = set()
+        unicos: list[str] = []
+        for e in erros:
+            if e not in vistos:
+                vistos.add(e)
+                unicos.append(e)
+        return unicos

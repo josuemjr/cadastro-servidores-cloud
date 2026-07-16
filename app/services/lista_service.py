@@ -21,6 +21,31 @@ if TYPE_CHECKING:
 
 _LISTA_CACHE = TtlCache(300.0)
 
+# Lista gerenciada → colunas em servidores a atualizar no rename (cascade)
+CASCADE_LISTA_COLUNAS: dict[str, list[str]] = {
+    "perfil": ["perfil"],
+    "sexo": ["sexo"],
+    "raca_cor": ["raca_cor"],
+    "deficiencia_tipo": ["deficiencia_tipo"],
+    "escolaridade_grau": ["escolaridade_grau"],
+    "escolaridade_situacao": ["escolaridade_situacao"],
+    "quadro": ["quadro"],
+    "cargo": ["cargo_funcao"],
+    "cat": ["cat"],
+    "tipo": ["tipo"],
+    "jornada": ["jornada"],
+    "tipo_atribuicao": ["tipo_atribuicao"],
+    "turno": ["turno"],
+    "parentesco": ["parentesco", "parentesco2"],
+    "sim_nao": ["deficiencia", "deficiencia_multipla", "acumulacao", "afastamento"],
+}
+
+CASCADE_DEFICIENCIA_DETALHE = {
+    "deficiencia_auditiva": "Auditiva",
+    "deficiencia_fisica": "Física",
+    "deficiencia_visual": "Visual",
+}
+
 
 def header_para_chave(header: str) -> str | None:
     """Converte cabeçalho da aba Lista do Excel para chave canônica."""
@@ -121,7 +146,37 @@ class ListaService:
             if any(v.valor.lower() == valor_novo.lower() and v.id != alvo.id for v in itens):
                 raise ValueError("Valor já cadastrado nesta lista")
             alvo.valor = valor_novo
+            self._cascade_rename_servidores(session, chave, valor_antigo, valor_novo)
         self.invalidar_cache()
+        try:
+            from app.services.servidor_service import get_servidor_service
+
+            get_servidor_service().invalidar_cache()
+        except Exception:
+            pass
+
+    @staticmethod
+    def _cascade_rename_servidores(session, chave: str, antigo: str, novo: str) -> None:
+        from sqlalchemy import update
+
+        from app.db.models import ServidorRow
+
+        if chave in CASCADE_DEFICIENCIA_DETALHE:
+            tipo = CASCADE_DEFICIENCIA_DETALHE[chave]
+            session.execute(
+                update(ServidorRow)
+                .where(
+                    ServidorRow.deficiencia_tipo == tipo,
+                    ServidorRow.deficiencia_detalhe == antigo,
+                )
+                .values(deficiencia_detalhe=novo)
+            )
+            return
+        for col in CASCADE_LISTA_COLUNAS.get(chave, []):
+            column = ServidorRow.__table__.c[col]
+            session.execute(
+                update(ServidorRow).where(column == antigo).values({col: novo})
+            )
 
     def excluir(self, chave: str, valor: str) -> None:
         if chave not in LISTAS_GERENCIADAS:
@@ -177,7 +232,23 @@ class ListaService:
         listas = self.get_all()
         ped = pedagogico_service or PedagogicoService()
         listas["disciplina"] = list(ped.get_disciplinas())
-        listas["turma"] = [t["nome"] for t in ped.get_turmas_registros()]
+        turmas_reg = ped.get_turmas_registros()
+        listas["turma"] = [t["nome"] for t in turmas_reg]
+        listas["turma_opcoes"] = [
+            {
+                "value": t["nome"],
+                "label": f"{t['nome']} ({t['turno']})" if t.get("turno") else t["nome"],
+                "turno": t.get("turno") or "",
+            }
+            for t in turmas_reg
+        ]
+        # Turno: unifica lista gerenciada com opções canônicas do Pedagógico
+        turnos_ped = list(ped.get_turnos())
+        turnos_lista = list(listas.get("turno") or [])
+        for t in turnos_ped:
+            if t not in turnos_lista:
+                turnos_lista.append(t)
+        listas["turno"] = turnos_lista
 
         # Cargos distintos via SQL (evita carregar todos os servidores)
         from app.db.models import ServidorRow

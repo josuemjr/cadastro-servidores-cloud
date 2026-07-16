@@ -81,5 +81,6 @@ async def logout(request: Request):
     except Exception:
         pass
     response = RedirectResponse("/auth/login", status_code=303)
-    response.delete_cookie("session_token")
+    response.delete_cookie("session_token", path="/", samesite="lax")
+    response.delete_cookie("csrf_token", path="/", samesite="lax")
     return response

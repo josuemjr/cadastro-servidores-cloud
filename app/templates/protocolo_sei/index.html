@@ -35,7 +35,7 @@
 {% if sei_status %}
 <div class="alert alert-secondary py-2 mb-3">
     <i class="bi bi-info-circle"></i>
-    Fonte: <code>data/protocolo_sei.json</code>.
+    Fonte: PostgreSQL (tabela <code>protocolo_sei</code>).
     Backup Excel:
     {% if sei_status.ultimo_em %}último em <strong>{{ sei_status.ultimo_em }}</strong>{% else %}<strong>ainda não gerado</strong>{% endif %}
     {% if sei_status.pendente %} — alterações pendentes de exportação.{% endif %}

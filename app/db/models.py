@@ -34,6 +34,7 @@ class ServidorRow(Base):
     rg: Mapped[str | None] = mapped_column(String(64), nullable=True)
     dig: Mapped[str | None] = mapped_column(String(8), nullable=True)
     cpf: Mapped[str | None] = mapped_column(String(20), nullable=True, index=True)
+    cpf_digitos: Mapped[str | None] = mapped_column(String(11), nullable=True, index=True)
     nascimento: Mapped[date | None] = mapped_column(Date, nullable=True)
     sexo: Mapped[str | None] = mapped_column(String(32), nullable=True)
     raca_cor: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -118,15 +119,17 @@ class PedagogicoTurma(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     nome: Mapped[str] = mapped_column(String(128), nullable=False)
     turno: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"id": self.id, "nome": self.nome, "turno": self.turno}
+        return {"id": self.id, "nome": self.nome, "turno": self.turno, "ativo": self.ativo}
 
 
 class PedagogicoDisciplina(Base):
     __tablename__ = "pedagogico_disciplinas"
 
     nome: Mapped[str] = mapped_column(String(128), primary_key=True)
+    ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
 
 
 class PedagogicoAtribuicao(Base):
@@ -138,6 +141,7 @@ class PedagogicoAtribuicao(Base):
     disciplina: Mapped[str | None] = mapped_column(String(128), nullable=True)
     id_servidor: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     professor: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -147,6 +151,7 @@ class PedagogicoAtribuicao(Base):
             "disciplina": self.disciplina,
             "id_servidor": self.id_servidor,
             "professor": self.professor,
+            "ativo": self.ativo,
         }
 
 
@@ -164,6 +169,7 @@ class ProtocoloSeiRow(Base):
     observacoes: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="Pendente")
     conclusao: Mapped[date | None] = mapped_column(Date, nullable=True)
+    ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
 
     def to_dict(self) -> dict[str, Any]:
         d = {
@@ -432,11 +438,13 @@ class BancoHorasConta(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     cpf: Mapped[str] = mapped_column(String(20), nullable=False, unique=True, index=True)
+    ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
 
     def to_dict(self) -> dict[str, Any]:
         data = dict(self.payload or {})
         data["id"] = self.id
         data["cpf"] = self.cpf
+        data["ativo"] = self.ativo
         return data
 
 
@@ -446,11 +454,13 @@ class BancoHorasMovimento(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     cpf: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    ativo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
 
     def to_dict(self) -> dict[str, Any]:
         data = dict(self.payload or {})
         data["id"] = self.id
         data["cpf"] = self.cpf
+        data["ativo"] = self.ativo
         return data
 
 

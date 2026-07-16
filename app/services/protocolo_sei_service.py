@@ -108,7 +108,11 @@ class ProtocoloSeiService:
 
         data = self._default_data()
         with session_scope() as session:
-            rows = session.scalars(select(ProtocoloSeiRow).order_by(ProtocoloSeiRow.id)).all()
+            rows = session.scalars(
+                select(ProtocoloSeiRow)
+                .where(ProtocoloSeiRow.ativo.is_(True))
+                .order_by(ProtocoloSeiRow.id)
+            ).all()
             for row in rows:
                 if row.tipo in data:
                     data[row.tipo].append(self._normalizar_registro(row.tipo, row.to_dict()))
@@ -138,6 +142,7 @@ class ProtocoloSeiService:
             observacoes=reg.get("observacoes"),
             status=reg.get("status") or "Pendente",
             conclusao=parse_date(reg.get("conclusao")),
+            ativo=bool(reg.get("ativo", True)),
         )
 
     def _apos_alteracao(self) -> None:
@@ -339,11 +344,21 @@ class ProtocoloSeiService:
     def delete(self, tipo: TipoProtocolo, id_protocolo: str) -> bool:
         with session_scope() as session:
             row = session.get(ProtocoloSeiRow, id_protocolo)
-            if row is None or row.tipo != tipo:
+            if row is None or row.tipo != tipo or not row.ativo:
                 return False
-            session.delete(row)
+            row.ativo = False
         self._apos_alteracao()
-        logger.info(f"Protocolo SEI {tipo} excluído: {id_protocolo}")
+        logger.info(f"Protocolo SEI {tipo} excluído (lógico): {id_protocolo}")
+        return True
+
+    def restaurar(self, tipo: TipoProtocolo, id_protocolo: str) -> bool:
+        with session_scope() as session:
+            row = session.get(ProtocoloSeiRow, id_protocolo)
+            if row is None or row.tipo != tipo or row.ativo:
+                return False
+            row.ativo = True
+        self._apos_alteracao()
+        logger.info(f"Protocolo SEI {tipo} restaurado: {id_protocolo}")
         return True
 
     def limpar_tudo(self) -> dict[str, int]:
@@ -354,10 +369,15 @@ class ProtocoloSeiService:
         }
         if totais["enviados"] or totais["recebidos"]:
             self.backup_service.criar_backup_dados()
-        self._save({"enviados": [], "recebidos": []})
+        with session_scope() as session:
+            rows = session.scalars(
+                select(ProtocoloSeiRow).where(ProtocoloSeiRow.ativo.is_(True))
+            ).all()
+            for row in rows:
+                row.ativo = False
         self._apos_alteracao()
         logger.info(
-            f"Protocolo SEI limpo: {totais['enviados']} enviados, "
+            f"Protocolo SEI limpo (lógico): {totais['enviados']} enviados, "
             f"{totais['recebidos']} recebidos removidos"
         )
         return totais

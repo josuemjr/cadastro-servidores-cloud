@@ -11,9 +11,9 @@ Apresentação (Templates/Routers)
         ↓
     Services (Regras de Negócio)
         ↓
-    Persistência JSON (data/*.json)
+    PostgreSQL (SQLAlchemy)
         ↓
-    Backup Excel opcional (exportação)
+    Backup JSON/Excel opcional (exportação)
 ```
 
 ## Estrutura de Pastas
@@ -22,17 +22,18 @@ Apresentação (Templates/Routers)
 cadastro-servidores/
 ├── app/
 │   ├── main.py              # FastAPI app
-│   ├── core/                # Config, segurança, constantes
+│   ├── core/                # Config, segurança, constantes, CSRF
 │   ├── schemas/             # Validação Pydantic
 │   ├── models/              # Entidades de domínio
+│   ├── db/                  # SQLAlchemy models, session, migrations
 │   ├── routers/             # Rotas HTTP
 │   ├── services/            # Lógica de negócio
 │   ├── templates/           # Jinja2 HTML
 │   ├── static/              # CSS, JS, imagens
-│   ├── excel/               # Modelo Excel opcional (só para export formatado)
+│   ├── excel/               # Modelo Excel opcional (export formatado)
 │   ├── backups/             # Backups JSON e Excel
 │   ├── logs/                # Logs estruturados
-│   ├── data/                # Fonte da verdade (servidores, listas, usuários, auditoria)
+│   ├── data/                # Artefatos legados / migração (não é fonte da verdade)
 │   └── tests/               # Testes pytest
 ├── docs/                    # Documentação
 ├── requirements.txt
@@ -42,12 +43,13 @@ cadastro-servidores/
 
 ## Fluxo de Dados
 
-1. **Leitura/escrita do cadastro**: `ServidorService` em `data/servidores.json`
+1. **Leitura/escrita do cadastro**: `ServidorService` → PostgreSQL (tabela `servidores`)
 2. **Backup JSON**: automático a cada inclusão/alteração/exclusão (`backups/dados_*`)
-3. **Backup Excel**: automático com throttle (~1 h) e manual em `/backup/`; gerado a partir do JSON (modelo `.xlsx` opcional)
-4. **Exclusão lógica**: campo `ativo` em cada registro JSON
-5. **Auditoria**: JSON append-only em `data/auditoria.json`
-6. **Restauração de emergência**: importação Excel em Configurações (substitui o JSON)
+3. **Backup Excel**: automático com throttle (~1 h) e manual em `/backup/`
+4. **Exclusão lógica**: campo `ativo` (servidores, SEI, pedagógico, banco de horas, estoque)
+5. **Auditoria**: tabela `auditoria` no PostgreSQL
+6. **Restauração de emergência**: importação Excel em Configurações (exige digitar `RESTAURAR`; substitui a tabela `servidores`)
+7. **Segurança**: `SECRET_KEY` obrigatória (≥32 chars fora de DEBUG); CSRF em todos os POSTs
 
 ## Mapeamento Excel (exportação)
 

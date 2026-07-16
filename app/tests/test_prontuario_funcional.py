@@ -192,15 +192,21 @@ def test_http_pagina_e_inclusao(clean_db, tmp_path, monkeypatch):
     assert "Nome do Servidor *" in r.text
     assert "Data de entrada na escola" in r.text
 
-    r2 = client.post("/prontuario-funcional/incluir/recebidos", data={
-        "nome": "Servidor Teste",
-        "cpf": "",
-        "cargo_funcao": "",
-        "unidade_escolar": "",
-        "motivo": "",
-        "a_partir_de": "",
-        "observacoes": "",
-    }, follow_redirects=False)
+    from app.tests.conftest import with_csrf
+
+    r2 = client.post(
+        "/prontuario-funcional/incluir/recebidos",
+        data=with_csrf(client, {
+            "nome": "Servidor Teste",
+            "cpf": "",
+            "cargo_funcao": "",
+            "unidade_escolar": "",
+            "motivo": "",
+            "a_partir_de": "",
+            "observacoes": "",
+        }),
+        follow_redirects=False,
+    )
     assert r2.status_code == 303
     assert len(svc.listar("recebidos")) == 1
     assert svc.listar("recebidos")[0]["status"] == "registrado"
@@ -208,7 +214,7 @@ def test_http_pagina_e_inclusao(clean_db, tmp_path, monkeypatch):
     id_reg = svc.listar("recebidos")[0]["id"]
     r3 = client.post(
         "/prontuario-funcional/confirmar/recebidos",
-        data={"id_reg": id_reg},
+        data=with_csrf(client, {"id_reg": id_reg}),
         follow_redirects=False,
     )
     assert r3.status_code == 303

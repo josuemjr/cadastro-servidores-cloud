@@ -162,9 +162,18 @@ async def alterar_conta(
 async def excluir_conta(id_reg: str = Form(...), user=Depends(require_permission("excluir"))):
     if bh.delete_conta(id_reg):
         auditoria.registrar(user.username, user.ip, OperacaoAuditoria.EXCLUSAO,
-                            registro=id_reg, detalhes="Conta banco de horas excluída")
+                            registro=id_reg, detalhes="Conta banco de horas excluída (lógico)")
         return _redir("saldos", msg="Conta e movimentos excluídos")
     return _redir("saldos", erro="Conta não encontrada")
+
+
+@router.post("/restaurar-conta")
+async def restaurar_conta(id_reg: str = Form(...), user=Depends(require_permission("alterar"))):
+    if bh.restaurar_conta(id_reg):
+        auditoria.registrar(user.username, user.ip, OperacaoAuditoria.ALTERACAO,
+                            registro=id_reg, detalhes="Conta banco de horas restaurada")
+        return _redir("saldos", msg="Conta restaurada")
+    return _redir("saldos", erro="Conta não encontrada ou já ativa")
 
 
 @router.post("/movimentar")

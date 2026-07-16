@@ -35,14 +35,34 @@
 <dl class="row mb-3">
     <dt class="col-sm-3">Aplicação</dt><dd class="col-sm-9">{{ settings.app_name }} v{{ settings.app_version }}</dd>
     <dt class="col-sm-3">Escola</dt><dd class="col-sm-9">{{ settings.school_name }}</dd>
-    <dt class="col-sm-3">Cadastro de servidores</dt><dd class="col-sm-9"><code>data/servidores.json</code></dd>
-    <dt class="col-sm-3">Listas de seleção</dt><dd class="col-sm-9"><code>data/listas.json</code></dd>
+    <dt class="col-sm-3">Cadastro de servidores</dt><dd class="col-sm-9">PostgreSQL (tabela <code>servidores</code>)</dd>
+    <dt class="col-sm-3">Listas de seleção</dt><dd class="col-sm-9">PostgreSQL (tabela <code>listas</code>)</dd>
     <dt class="col-sm-3">Retenção Backup</dt><dd class="col-sm-9">{{ settings.backup_retention_days }} dias</dd>
     <dt class="col-sm-3">Sessão</dt><dd class="col-sm-9">{{ settings.session_expire_minutes }} minutos</dd>
 </dl>
+
+{% if import_preview %}
+<div class="alert alert-warning small mb-3">
+    <strong>Prévia da restauração Excel</strong><br>
+    Banco atual: {{ import_preview.db_total }} registro(s)
+    ({{ import_preview.db_ativos }} ativos) ·
+    Planilha: {{ import_preview.excel_total }} registro(s)
+    ({{ import_preview.excel_ativos }} ativos)
+    {% if import_preview.cpf_duplicados_excel %}
+    · <span class="text-danger">{{ import_preview.cpf_duplicados_excel }} CPF(s) duplicado(s) na planilha</span>
+    {% endif %}
+</div>
+{% endif %}
+
 <form method="post" action="/configuracoes/servidores/importar-excel" class="mb-0"
-      data-confirm="RESTAURAÇÃO DE EMERGÊNCIA: isto SUBSTITUI todo o cadastro atual em servidores.json pelos dados da planilha Excel. Continuar?"
-      data-confirm-ok="Restaurar">
+      data-confirm="RESTAURAÇÃO DE EMERGÊNCIA: isto SUBSTITUI todos os registros da tabela servidores no PostgreSQL pelos dados da planilha Excel. Um backup será criado antes. Digite RESTAURAR no campo abaixo e confirme."
+      data-confirm-ok="Restaurar"
+      data-confirm-typed="RESTAURAR">
+    <div class="mb-2" style="max-width: 280px;">
+        <label class="form-label small" for="confirmacaoImport">Digite RESTAURAR para habilitar</label>
+        <input type="text" class="form-control form-control-sm" name="confirmacao" id="confirmacaoImport"
+               autocomplete="off" placeholder="RESTAURAR" {% if read_only %}disabled{% endif %}>
+    </div>
     <button type="submit" class="btn-restaurar" {% if read_only %}disabled{% endif %}>
         <i class="bi bi-exclamation-triangle"></i> Restaurar de planilha Excel (emergência)
     </button>

@@ -144,27 +144,37 @@ def test_http_modulo(vf_svc, monkeypatch):
     assert "Intercorrências" not in r.text
     assert 'name="matricula"' not in r.text
 
-    r2 = client.post("/vantagens-funcionais/incluir/ats", data={
-        "nome": "João VF",
-        "cpf": "053.537.728-22",
-        "cargo_funcao": "PEB-II",
-        "data_ultimo_ats": "2024-01-10",
-        "numero_ats": "2º",
-        "observacoes": "ok",
-    }, follow_redirects=False)
+    from app.tests.conftest import with_csrf
+
+    r2 = client.post(
+        "/vantagens-funcionais/incluir/ats",
+        data=with_csrf(client, {
+            "nome": "João VF",
+            "cpf": "053.537.728-22",
+            "cargo_funcao": "PEB-II",
+            "data_ultimo_ats": "2024-01-10",
+            "numero_ats": "2º",
+            "observacoes": "ok",
+        }),
+        follow_redirects=False,
+    )
     assert r2.status_code == 303
     assert len(vf_svc.listar_ats()) == 1
     assert vf_svc.listar_ats()[0]["numero_ats"] == "2º"
 
-    r3 = client.post("/vantagens-funcionais/incluir/lp", data={
-        "nome": "João VF",
-        "cpf": "053.537.728-22",
-        "cargo_funcao": "PEB-II",
-        "data_ultima_lp_inicio": "2024-01-01",
-        "data_ultima_lp_fim": "2024-01-31",
-        "numero_lp": "1",
-        "observacoes": "",
-    }, follow_redirects=False)
+    r3 = client.post(
+        "/vantagens-funcionais/incluir/lp",
+        data=with_csrf(client, {
+            "nome": "João VF",
+            "cpf": "053.537.728-22",
+            "cargo_funcao": "PEB-II",
+            "data_ultima_lp_inicio": "2024-01-01",
+            "data_ultima_lp_fim": "2024-01-31",
+            "numero_lp": "1",
+            "observacoes": "",
+        }),
+        follow_redirects=False,
+    )
     assert r3.status_code == 303
     assert len(vf_svc.listar_lp()) == 1
 

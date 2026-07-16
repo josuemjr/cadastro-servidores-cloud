@@ -30,7 +30,9 @@
         </div>
         {% endif %}
 
-        {% if request.query_params.get('error') %}
+        {% if request.query_params.get('error') == 'csrf' %}
+        <div class="login-alert login-alert-danger" role="alert">Falha de segurança (CSRF). Recarregue a página e tente novamente.</div>
+        {% elif request.query_params.get('error') %}
         <div class="login-alert login-alert-danger" role="alert">Usuário ou senha inválidos.</div>
         {% endif %}
         {% if expired %}

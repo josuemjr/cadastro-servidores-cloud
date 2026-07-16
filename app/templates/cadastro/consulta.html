@@ -80,13 +80,13 @@
     </tbody>
 </table>
 {% else %}
-{% call empty_state(
+{{ empty_state(
     'Nenhum servidor nesta visão.',
     cta_href=('/cadastro/incluir' if 'incluir' in user_perms else ''),
     cta_label=('Incluir servidor' if 'incluir' in user_perms else ''),
     icon='bi-people',
     hint='Altere o filtro Ativos / Todos / Inativos ou inclua um novo cadastro.'
-) %}{% endcall %}
+) }}
 {% endif %}
 {% endcall %}
 {% endblock %}

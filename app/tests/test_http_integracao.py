@@ -146,5 +146,17 @@ def test_protocolo_sei_gestao_nao_ve_botoes_admin(gestao_client):
 
 
 def test_protocolo_sei_excluir_todos_proibido_gestao(gestao_client):
-    r = gestao_client.post("/protocolo-sei/excluir-todos", follow_redirects=False)
+    from app.tests.conftest import with_csrf
+
+    r = gestao_client.post(
+        "/protocolo-sei/excluir-todos",
+        data=with_csrf(gestao_client),
+        follow_redirects=False,
+    )
     assert r.status_code in (403, 303, 307)
+
+
+def test_csrf_bloqueia_post_sem_token(gestao_client):
+    r = gestao_client.post("/protocolo-sei/excluir-todos", data={}, follow_redirects=False)
+    assert r.status_code == 303
+    assert "erro=csrf" in (r.headers.get("location") or "")

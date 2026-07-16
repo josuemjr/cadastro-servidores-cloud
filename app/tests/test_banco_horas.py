@@ -79,13 +79,19 @@ def test_http_banco_horas(bh_svc, monkeypatch):
     r = client.get("/banco-de-horas/")
     assert r.status_code == 200
     assert "Banco de Horas" in r.text
-    r2 = client.post("/banco-de-horas/incluir-conta", data={
-        "nome": "Servidor BH",
-        "cpf": "053.537.728-22",
-        "cargo_funcao": "PEB-II",
-        "saldo_inicial": "10h",
-        "data_referencia": "2026-07-01",
-        "observacoes": "",
-    }, follow_redirects=False)
+    from app.tests.conftest import with_csrf
+
+    r2 = client.post(
+        "/banco-de-horas/incluir-conta",
+        data=with_csrf(client, {
+            "nome": "Servidor BH",
+            "cpf": "053.537.728-22",
+            "cargo_funcao": "PEB-II",
+            "saldo_inicial": "10h",
+            "data_referencia": "2026-07-01",
+            "observacoes": "",
+        }),
+        follow_redirects=False,
+    )
     assert r2.status_code == 303
     assert len(bh_svc.listar_contas()) == 1

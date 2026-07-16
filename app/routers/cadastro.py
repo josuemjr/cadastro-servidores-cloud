@@ -106,6 +106,8 @@ async def consulta(request: Request, user=Depends(require_permission("consultar"
     msg = ""
     if msg_code == "excluido":
         msg = "Servidor excluído logicamente com sucesso."
+    elif msg_code == "erro_exclusao":
+        msg = "Não foi possível excluir: servidor não encontrado."
     elif msg_code == "incluido":
         msg = f"Servidor {nome} incluído com sucesso." if nome else "Servidor incluído com sucesso."
     elif msg_code == "alterado":
@@ -156,7 +158,7 @@ async def incluir_form(request: Request, user=Depends(require_permission("consul
 async def incluir_post(request: Request, user=Depends(require_permission("incluir"))):
     form = await request.form()
     data = _form_to_dict(form)
-    erros = validacao.validar_servidor(data)
+    erros = validacao.validar_servidor(data, modo="incluir")
     if erros:
         return render(templates, request, "cadastro/formulario.html",
                       _ctx_form(request, user, modo="incluir", servidor=data, erros=erros,
@@ -214,6 +216,14 @@ async def alterar_post(id_servidor: str, request: Request, user=Depends(require_
         return RedirectResponse("/cadastro/alterar", status_code=303)
     form = await request.form()
     data = _form_to_dict(form)
+    erros = validacao.validar_servidor(data, modo="alterar", id_servidor=id_servidor)
+    if erros:
+        merged = {**srv.to_dict(), **data}
+        return render(
+            templates, request, "cadastro/formulario.html",
+            _ctx_form(request, user, modo="alterar", servidor=merged, erros=erros),
+            status_code=400,
+        )
     anterior = srv.to_dict()
     updated = servidores.update(id_servidor, data)
     auditoria.registrar_alteracoes(user.username, user.ip, id_servidor, anterior, updated.to_dict())
@@ -234,7 +244,9 @@ async def excluir_busca(request: Request, user=Depends(require_permission("consu
 
 @router.post("/excluir/{id_servidor}")
 async def excluir_post(id_servidor: str, request: Request, user=Depends(require_permission("excluir"))):
-    servidores.delete_logical(id_servidor)
+    ok = servidores.delete_logical(id_servidor)
+    if not ok:
+        return RedirectResponse("/cadastro/?msg=erro_exclusao", status_code=303)
     auditoria.registrar(user.username, user.ip, OperacaoAuditoria.EXCLUSAO, id_servidor)
     return RedirectResponse("/cadastro/?msg=excluido", status_code=303)
 

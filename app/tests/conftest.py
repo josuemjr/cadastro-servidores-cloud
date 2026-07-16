@@ -17,6 +17,11 @@ if os.environ.get("TEST_DATABASE_URL") and not os.environ.get("DATABASE_URL"):
 
 
 def pytest_configure(config):
+    # Garante SECRET_KEY válida nos testes (validator rejeita default em DEBUG=false)
+    os.environ.setdefault(
+        "SECRET_KEY",
+        "test-secret-key-at-least-32-characters-long!!",
+    )
     from app.core.config import get_settings
 
     get_settings.cache_clear()
@@ -91,23 +96,27 @@ def clean_db():
 @pytest.fixture
 def tmp_dirs(tmp_path, monkeypatch):
     """data/backups temporários; persistência permanece no Postgres."""
-    data_dir = tmp_path / "data"
-    backups_dir = tmp_path / "backups"
-    data_dir.mkdir()
-    backups_dir.mkdir()
+    from types import SimpleNamespace
+
     from app.core.config import get_settings
 
+    data_path = tmp_path / "data"
+    backups_path = tmp_path / "backups"
+    data_path.mkdir()
+    backups_path.mkdir()
     base = get_settings()
 
-    class _S:
-        data_dir = data_dir
-        backups_dir = backups_dir
-        backup_retention_days = getattr(base, "backup_retention_days", 90)
-        excel_path = tmp_path / "x.xlsx"
-        protocolo_sei_excel_path = tmp_path / "Protocolo SEI.xlsx"
-        database_url = base.database_url
-
-    mock = _S()
+    mock = SimpleNamespace(
+        data_dir=data_path,
+        backups_dir=backups_path,
+        backup_retention_days=getattr(base, "backup_retention_days", 90),
+        excel_path=tmp_path / "x.xlsx",
+        protocolo_sei_excel_path=tmp_path / "Protocolo SEI.xlsx",
+        database_url=base.database_url,
+        is_cloud_runtime=False,
+        secret_key=getattr(base, "secret_key", "test-secret-key-at-least-32-characters-long!!"),
+        debug=getattr(base, "debug", True),
+    )
     for target in (
         "app.services.backup_service.get_settings",
         "app.services.servidor_service.get_settings",
@@ -123,3 +132,23 @@ def tmp_dirs(tmp_path, monkeypatch):
     ):
         monkeypatch.setattr(target, lambda: mock)
     return mock
+
+
+def csrf_token_for(client) -> str:
+    """Garante cookie CSRF e retorna o token para incluir em POSTs de teste."""
+    from app.core.security import generate_csrf_token
+
+    token = client.cookies.get("csrf_token")
+    if not token:
+        client.get("/health")
+        token = client.cookies.get("csrf_token")
+    if not token:
+        token = generate_csrf_token()
+        client.cookies.set("csrf_token", token)
+    return token
+
+
+def with_csrf(client, data: dict | None = None) -> dict:
+    payload = dict(data or {})
+    payload["csrf_token"] = csrf_token_for(client)
+    return payload

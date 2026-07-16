@@ -51,8 +51,18 @@ class BancoHorasService:
             if cached is not None:
                 return cached
         with session_scope() as session:
-            contas = [r.to_dict() for r in session.scalars(select(BancoHorasConta)).all()]
-            movimentos = [r.to_dict() for r in session.scalars(select(BancoHorasMovimento)).all()]
+            contas = [
+                r.to_dict()
+                for r in session.scalars(
+                    select(BancoHorasConta).where(BancoHorasConta.ativo.is_(True))
+                ).all()
+            ]
+            movimentos = [
+                r.to_dict()
+                for r in session.scalars(
+                    select(BancoHorasMovimento).where(BancoHorasMovimento.ativo.is_(True))
+                ).all()
+            ]
         data = {"contas": contas, "movimentos": movimentos}
         if use_cache:
             _BH_CACHE.set("all", data)
@@ -249,14 +259,23 @@ class BancoHorasService:
     def delete_conta(self, id_reg: str) -> bool:
         with session_scope() as session:
             conta = session.get(BancoHorasConta, id_reg)
-            if conta is None:
+            if conta is None or not conta.ativo:
                 return False
             digits = normalizar_cpf_digitos(conta.cpf)
-            session.delete(conta)
+            conta.ativo = False
             movs = session.scalars(select(BancoHorasMovimento)).all()
             for m in movs:
                 if normalizar_cpf_digitos(m.cpf) == digits:
-                    session.delete(m)
+                    m.ativo = False
+        self._apos()
+        return True
+
+    def restaurar_conta(self, id_reg: str) -> bool:
+        with session_scope() as session:
+            conta = session.get(BancoHorasConta, id_reg)
+            if conta is None or conta.ativo:
+                return False
+            conta.ativo = True
         self._apos()
         return True
 
@@ -308,9 +327,18 @@ class BancoHorasService:
     def delete_movimento(self, id_reg: str) -> bool:
         with session_scope() as session:
             row = session.get(BancoHorasMovimento, id_reg)
-            if row is None:
+            if row is None or not row.ativo:
                 return False
-            session.delete(row)
+            row.ativo = False
+        self._apos()
+        return True
+
+    def restaurar_movimento(self, id_reg: str) -> bool:
+        with session_scope() as session:
+            row = session.get(BancoHorasMovimento, id_reg)
+            if row is None or row.ativo:
+                return False
+            row.ativo = True
         self._apos()
         return True
 
