@@ -1,4 +1,4 @@
-/* Barra superior — mesma altura do .sidebar-header; dropdown Sair precisa overflow visible */
+/* Barra superior — estilo Matrícula, sem ícone duplicado no desktop */
 
 .topbar {
     flex: 0 0 var(--topbar-height);
@@ -6,13 +6,13 @@
     min-height: var(--topbar-height);
     max-height: var(--topbar-height);
     box-sizing: border-box;
-    background: color-mix(in srgb, var(--fluent-card) 92%, transparent);
-    backdrop-filter: blur(10px);
+    background: color-mix(in srgb, var(--fluent-card) 94%, transparent);
+    backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--fluent-border);
     display: flex;
     align-items: center;
-    padding: 0 1rem 0 1rem;
-    gap: 0.75rem;
+    padding: 0 1.25rem 0 1.35rem;
+    gap: 1rem;
     position: sticky;
     top: 0;
     z-index: 200;
@@ -22,34 +22,46 @@
 .topbar .sidebar-toggle {
     flex-shrink: 0;
     display: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    border-radius: 10px;
 }
 
 @media (max-width: 991.98px) {
+    .topbar {
+        padding-left: 0.75rem;
+        padding-right: 0.85rem;
+    }
     .topbar .sidebar-toggle {
-        display: inline-flex;
+        display: inline-grid;
+    }
+    .topbar-brand-icon {
+        display: grid !important;
     }
 }
 
 .topbar-brand {
     display: flex;
     align-items: center;
-    gap: 0.85rem;
+    gap: 0.9rem;
     min-width: 0;
     flex: 1 1 auto;
     overflow: hidden;
 }
 
+/* No desktop o ícone já está no menu — evita repetição */
 .topbar-brand-icon {
-    width: 2.35rem;
-    height: 2.35rem;
-    border-radius: 0.7rem;
-    display: grid;
+    display: none;
+    width: 2.55rem;
+    height: 2.55rem;
+    border-radius: 0.85rem;
     place-items: center;
     flex-shrink: 0;
     background: linear-gradient(145deg, #0F4C75 0%, #1B6CA8 100%);
     color: #fff !important;
-    font-size: 1.05rem;
-    box-shadow: 0 6px 16px rgba(15, 76, 117, 0.24);
+    font-size: 1.15rem;
+    box-shadow: 0 6px 16px rgba(15, 76, 117, 0.22);
 }
 
 .topbar-brand-icon i {
@@ -62,14 +74,14 @@
     flex-direction: column;
     align-items: flex-start;
     justify-content: center;
-    gap: 0.06rem;
+    gap: 0.14rem;
     min-width: 0;
     overflow: hidden;
 }
 
 .topbar-module {
     display: block;
-    font-size: 0.66rem;
+    font-size: 0.7rem;
     font-weight: 700;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -79,10 +91,10 @@
 
 .topbar-school {
     display: block;
-    font-size: 0.92rem;
+    font-size: 1.05rem;
     font-weight: 700;
     color: var(--fluent-text);
-    line-height: 1.2;
+    line-height: 1.25;
     max-width: 100%;
     white-space: nowrap;
     overflow: hidden;
@@ -91,7 +103,7 @@
 
 .topbar-city {
     display: block;
-    font-size: 0.72rem;
+    font-size: 0.78rem;
     font-weight: 500;
     color: var(--fluent-text-secondary);
     letter-spacing: 0.02em;
@@ -105,41 +117,89 @@
     margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.55rem;
     flex-shrink: 0;
     position: relative;
     z-index: 210;
     overflow: visible;
 }
 
-.topbar-actions .dropdown {
-    position: relative;
+.theme-toggle {
+    width: 2.5rem;
+    height: 2.5rem;
+    display: inline-grid;
+    place-items: center;
+    border: 1px solid var(--fluent-border);
+    border-radius: 11px;
+    background: var(--fluent-bg);
+    color: var(--fluent-text-secondary);
+    padding: 0;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
-
-.topbar-actions .dropdown-menu {
-    z-index: 1200;
-    margin-top: 0.35rem;
+.theme-toggle:hover,
+.theme-toggle:focus-visible {
+    color: var(--fluent-blue);
+    border-color: color-mix(in srgb, var(--fluent-blue) 45%, var(--fluent-border));
+    background: var(--fluent-blue-soft);
 }
 
 .topbar-user-btn {
-    max-width: 14rem;
+    display: inline-flex !important;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.5rem;
+    padding: 0.35rem 0.7rem !important;
+    border-radius: 11px !important;
+    border: 1px solid var(--fluent-border);
+    background: var(--fluent-bg);
+    font-weight: 600;
+    color: var(--fluent-text) !important;
+    text-decoration: none !important;
+    max-width: 15rem;
+}
+.topbar-user-btn:hover,
+.topbar-user-btn:focus-visible,
+.topbar-user-btn[aria-expanded="true"] {
+    color: var(--fluent-blue) !important;
+    border-color: color-mix(in srgb, var(--fluent-blue) 40%, var(--fluent-border));
+    background: var(--fluent-blue-soft);
+}
+.topbar-user-avatar {
+    font-size: 1.25rem;
+    line-height: 1;
+    flex-shrink: 0;
+}
+.topbar-user-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+.topbar-user-menu {
+    z-index: 1300 !important;
+    min-width: 11rem;
+    margin-top: 0.4rem !important;
+    border-radius: 12px;
+    border: 1px solid var(--fluent-border);
+    padding: 0.35rem;
+}
+.topbar-user-menu .dropdown-item {
+    border-radius: 8px;
+    padding: 0.55rem 0.75rem;
+}
 
 [data-bs-theme="dark"] .topbar {
-    background: color-mix(in srgb, var(--fluent-card) 94%, transparent);
+    background: color-mix(in srgb, var(--fluent-card) 96%, transparent);
 }
-
 [data-bs-theme="dark"] .topbar-module {
-    color: #4da3ff;
+    color: #6bb6ff;
 }
-
 [data-bs-theme="dark"] .topbar-school {
     color: #f3f6fb;
 }
-
 [data-bs-theme="dark"] .topbar-city {
     color: rgba(232, 238, 246, 0.72);
+}
+[data-bs-theme="dark"] .topbar-user-btn,
+[data-bs-theme="dark"] .theme-toggle {
+    background: color-mix(in srgb, var(--fluent-card) 80%, #000);
 }
